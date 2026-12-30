@@ -15,7 +15,7 @@ const { cats } = await (await fetch('../../data/cats.json')).json();
 const iconBack = picture(512, 512, 1, (g) => { setSeed(5); wash(g, '#efcf9f', box(-20, -20, 552, 552), { line: 0, wet: 0.5 }); wash(g, '#b85f69', oval(256, 470, 330, 120), { line: 5 }); wash(g, '#ecd6ac', oval(256, 474, 270, 92), { line: 3 }); wash(g, '#b85f69', oval(256, 476, 250, 82), { line: 3 }); });
 for (const size of [180, 192, 512]) pictures.push([`assets/icons/icon-${size}.png`, () => {
   const c = document.createElement('canvas'); c.width = c.height = size;
-  const g = c.getContext('2d'); g.scale(size / 512, size / 512); g.imageSmoothingQuality = 'high'; g.drawImage(iconBack, 0, 0);
+  const g = c.getContext('2d'); g.scale(size / 512, size / 512); g.imageSmoothingQuality = 'high'; g.fillStyle = '#e3c08c'; g.fillRect(0, 0, 512, 512); g.drawImage(iconBack, -8, -8, 528, 528);
   const cat = new CatFigure(cats[0], 1); for (let k = 0; k < 40; k++) cat.update('sit', 0.05, 0.4 + k * 0.01);
   g.translate(258, 452); g.scale(2.75, 2.75); cat.draw(g); return c;
 }]);

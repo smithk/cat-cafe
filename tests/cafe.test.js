@@ -163,6 +163,62 @@ test('day, night and lights are switched by actions and are saved', () => {
   assert.deepEqual(Cafe.load(content, copy(cafe.state)).state.room, { night: true, lights: false });
 });
 
+test('cats jump from beside furniture, in an arc, and get down again', () => {
+  const cafe = Cafe.create(content, 3);
+  const shelf = cafe.state.objects.find((o) => o.kind === 'shelf');
+  const c = cafe.state.cats[2];
+  c.act = { type: 'perch', target: shelf.id, phase: 'go', giveUp: 9999 };
+  let from = null;
+  let highest = 0;
+  let last = { x: c.x, y: c.y, z: c.z };
+  for (let i = 0; i < 400 && c.on !== shelf.id; i++) {
+    cafe.step();
+    if (c.jump) { from ??= c.jump.x0; highest = Math.max(highest, c.z); }
+    assert.ok(Math.hypot(c.x - last.x, c.y - last.y) < 60, 'no sudden sideways moves');
+    last = { x: c.x, y: c.y, z: c.z };
+  }
+  assert.equal(c.on, shelf.id);
+  assert.ok(Math.abs(from - shelf.x) > content.objects.get('shelf').width / 2, 'started beside it');
+  assert.ok(highest > cafe.seat(shelf), 'went above the top');
+  c.act = { type: 'wander', target: null, phase: 'go', x: 300, y: 800, giveUp: 9999 };
+  for (let i = 0; i < 40 && (c.on || c.jump); i++) cafe.step();
+  assert.equal(c.z, 0);
+  assert.equal(c.on, null);
+});
+
+test('a cat on a shelf does not sit behind what stands there', () => {
+  for (const place of [-90, -30, 0, 60, 90]) {
+    const cafe = Cafe.create(content, 3);
+    const shelf = cafe.state.objects.find((o) => o.kind === 'shelf');
+    const cup = cafe.state.objects.find((o) => o.kind === 'teacup');
+    cafe.apply({ type: 'drop', id: cup.id, x: shelf.x + place, y: shelf.y - cafe.seat(shelf) });
+    const c = cafe.state.cats[0];
+    c.act = { type: 'perch', target: shelf.id, phase: 'go', giveUp: 9999 };
+    for (let i = 0; i < 400 && c.on !== shelf.id; i++) cafe.step();
+    assert.equal(c.on, shelf.id);
+    assert.ok(Math.abs(c.dx - (cup.x - shelf.x)) >= 85, `cup at ${place}, cat at ${c.dx}`);
+  }
+});
+
+test('cats never slide or teleport over the floor', () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    const cafe = Cafe.create(content, seed);
+    const last = {};
+    for (let i = 0; i < 6000; i++) {
+      cafe.step();
+      for (const c of cafe.state.cats) {
+        const was = last[c.id];
+        if (was && !was.on && !c.on && !was.jump && !c.jump) {
+          const moved = Math.hypot(c.x - was.x, c.y - was.y);
+          assert.ok(moved < 48, `${c.id} jumped ${moved.toFixed(0)} sideways while ${c.act.type}`);
+          if (was.phase === 'do' && c.act.phase === 'do') assert.ok(moved < 35, `${c.id} slid ${moved.toFixed(0)} during ${c.act.type}`);
+        }
+        last[c.id] = { x: c.x, y: c.y, on: c.on, jump: !!c.jump, phase: c.act.phase };
+      }
+    }
+  }
+});
+
 test('bad actions are ignored', () => {
   const cafe = Cafe.create(content, 1);
   const before = copy(cafe.state);

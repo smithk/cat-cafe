@@ -100,7 +100,7 @@ export class Cafe {
       i += 1;
       if (this.state.cats.some((c) => c.id === def.id)) continue;
       this.state.cats.push({
-        id: def.id, x: 200 + ((i * 330) % 1000), y: 760 + ((i * 47) % 120), z: 0, dir: 1, on: null, dx: 0, inside: false,
+        id: def.id, x: 200 + ((i * 330) % 1000), y: 760 + ((i * 47) % 120), z: 0, dir: 1, on: null, dx: 0, dxTo: 0, inside: false, jump: null, fall: 0,
         needs: Object.fromEntries(NEEDS.map((n) => [n, 0.2 + this.random() * 0.4])),
         memory: { places: {}, friends: {}, scares: {}, seen: {} },
         act: { type: 'sit', phase: 'do', until: this.state.tick + seconds(1 + this.random() * 3) },
@@ -133,6 +133,9 @@ export class Cafe {
   catDef(c) { return this.content.cats.get(c.id); }
   has(o, property) { return this.def(o).properties.includes(property); }
   name(o) { return `the ${this.def(o).name}`; }
+  isTall(o) { return this.def(o).height > 150; }
+  // How high a cat sits inside something: just high enough to peek over the rim.
+  insideHeight(o) { return this.isTall(o) ? 0 : Math.max(8, this.def(o).height - 80); }
   isSurface(o) { return this.has(o, 'high'); }
   isEmpty(o) { return o.emptyUntil > this.state.tick; }
   isTipped(o) { return o.tippedUntil > this.state.tick; }

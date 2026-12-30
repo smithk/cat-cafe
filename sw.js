@@ -1,7 +1,7 @@
 // Lets the game open without internet.
 // Each version is stored whole under its own name, so versions never get mixed.
 // Raise VERSION with every release (same number as src/version.js).
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 const CACHE = `cat-cafe-${VERSION}`;
 const FILES = [
   './', 'style.css', 'manifest.webmanifest',

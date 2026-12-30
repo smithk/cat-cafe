@@ -1,6 +1,7 @@
 // Draws the cafe. It only reads the simulation state and never changes it.
 
 import { ROOM } from './sim/cafe.js';
+import { jumpAt } from './sim/cats.js';
 import { CatFigure } from './draw-cat.js';
 import { Light, PENDANTS } from './light.js';
 
@@ -14,8 +15,6 @@ const THOUGHTS = {
   surprised: '❗', annoyed: '💢', sad: '💧', smug: '✨', yuck: '🤢', puzzled: '❓',
 };
 const TAU = Math.PI * 2;
-const HOP = 0.5; // seconds a jump takes
-const smooth = (k) => k * k * (3 - 2 * k);
 
 export class Display {
   constructor(canvas, pictures, room) {
@@ -77,7 +76,7 @@ export class Display {
   // Back to front. A cat on something is drawn just after it, a cat inside something just before.
   order(cafe) {
     const depth = (t, isCat) => {
-      if (isCat) return t.y + (t.on ? (t.inside ? -0.5 : 0.6) : 0.2);
+      if (isCat) return t.jump || !t.on ? (t.inside ? (cafe.object(t.jump?.base)?.y ?? t.y) - 0.5 : t.y + 0.2) : t.y + (t.inside ? -0.5 : 0.6);
       if (t.held) return 5000;
       return t.y + (t.on ? 0.8 : cafe.state.cats.some((c) => c.carrying === t.id) ? 1 : 0);
     };
@@ -103,45 +102,116 @@ export class Display {
     let f = this.figures.get(c.id);
     const at = this.between(c, part);
     if (!f) {
-      f = { rig: new CatFigure(cafe.catDef(c), cafe.state.cats.indexOf(c) + 1), on: c.on, hop: null, face: c.dir, x: at.x, y: at.y, z: at.z };
+      f = { rig: new CatFigure(cafe.catDef(c), cafe.state.cats.indexOf(c) + 1), jump: null, face: c.dir, side: c.dir, x: at.x, y: at.y, z: at.z, vx: 0, vy: 0, land: 0 };
       this.figures.set(c.id, f);
     }
-    if (f.on !== c.on) { // jumped onto or off something
-      f.hop = { x: f.x, y: f.y, z: f.z, age: 0 };
-      f.on = c.on;
-    }
     const base = c.on ? cafe.object(c.on) : null;
-    const z = base ? base.z + (c.inside ? 12 : cafe.seat(base)) : 0; // where the jump will end
     let pose = this.pose(cafe, c);
-    if (f.hop) {
-      f.hop.age += dt;
-      const k = f.hop.age / HOP;
-      if (k >= 1) { f.hop = null; f.landed = 0.18; }
-      else {
-        const e = smooth(k);
-        const up = Math.max(30, Math.abs(z - f.hop.z) * 0.25);
-        Object.assign(f, { x: f.hop.x + (at.x - f.hop.x) * e, y: f.hop.y + (at.y - f.hop.y) * e, z: f.hop.z + (z - f.hop.z) * e + Math.sin(k * Math.PI) * up });
-        pose = k < 0.15 ? 'crouch' : 'leap';
-      }
+    let look = this.interest(cafe, c, f);
+    let pitch = 0;
+    let squash = 0;
+    let air = false;
+    const clock = cafe.state.tick - 1 + part;
+
+    if (c.jump) { if (f.jump?.at !== c.jump.at) f.offset = null; f.jump = c.jump; }
+    const j = f.jump;
+    if (j && (j.lost || clock >= j.at + j.crouch + j.air)) {
+      f.jump = null;
+      if (!j.lost) { f.land = 0.22; Object.assign(f, { x: j.x1, y: j.y1, z: j.z1, vx: 0, vy: 0 }); }
     }
-    if (!f.hop) Object.assign(f, { x: at.x, y: at.y, z: c.on ? z : at.z });
-    if (f.landed > 0) { f.landed -= dt; pose = 'crouch'; }
-    f.face += (c.dir - f.face) * (1 - Math.exp(-dt * 20));
-    f.rig.hang = !!(base && !c.inside && cafe.seat(base) > 80);
-    f.rig.update(pose, dt, this.time);
-    if ((pose === 'run' || pose === 'flee') && Math.random() < dt * 9) this.bits.push({ kind: 'dust', x: f.x - c.dir * 40, y: f.y, vx: -c.dir * 30, vy: -14, age: 0, life: 0.6 });
+    if (f.jump && clock >= j.at + j.crouch) {
+      // In the air: tip along the arc, stretch out, tuck at the top, then reach for the landing.
+      air = true;
+      f.offset ??= { x: f.x - j.x0, y: f.y - j.y0 };
+      const now = jumpAt(j, clock), next = jumpAt(j, clock + 0.2), before = jumpAt(j, clock - 0.2);
+      const left = 1 - now.k;
+      Object.assign(f, { x: now.x + f.offset.x * left, y: now.y + f.offset.y * left, z: now.z, vx: 0, vy: 0 });
+      f.side = j.x1 >= j.x0 ? 1 : -1;
+      const climb = Math.atan2(next.z - before.z, Math.abs(next.x - before.x) + 6);
+      const steep = Math.min(1, 0.3 + Math.abs(j.z1 - j.z0) / 320); // small hops stay level
+      pitch = Math.max(-0.7, Math.min(1.05, climb * 0.8)) * steep * Math.min(1, left * 5);
+      const phase = now.k / now.top;
+      pose = phase < 0.75 ? 'launch' : now.k < now.top + (1 - now.top) * 0.35 ? 'leap' : 'land';
+      squash = pose === 'launch' ? 0.09 : 0;
+    } else if (f.jump) {
+      pose = 'crouch';
+      squash = 0.07;
+      this.follow(f, { x: j.x0, y: j.y0 }, dt);
+      f.side = j.x1 >= j.x0 ? 1 : -1;
+      look = { x: 0.7, y: j.z1 > j.z0 + 60 ? -1 : j.z1 < j.z0 - 60 ? 1 : 0 };
+    } else if (base) {
+      const old = f.on === c.on ? f.x - base.x : null;
+      Object.assign(f, { x: at.x, y: at.y, z: at.z, vx: 0, vy: 0 });
+      const along = old === null || dt <= 0 ? 0 : (f.x - base.x - old) / dt;
+      if (Math.abs(along) > 25) { pose = 'walk'; f.vx = along; f.side = Math.sign(along); } else f.side = c.dir;
+    } else {
+      this.follow(f, at, dt);
+      f.z = at.z;
+      const speed = Math.hypot(f.vx, f.vy);
+      if (speed > 22 && !['walk', 'run', 'flee'].includes(pose)) pose = speed > 210 ? 'run' : 'walk'; // still slowing down
+      if (speed < 14 && ['walk', 'run', 'flee'].includes(pose) && c.act.phase !== 'go') pose = 'sit';
+      if (Math.abs(f.vx) > 24) f.side = Math.sign(f.vx); else if (speed < 14) f.side = c.dir;
+      if (f.z > 4) { pose = 'land'; air = true; }
+    }
+    f.on = c.on;
+    if (f.land > 0) { f.land -= dt; if (!f.jump) { pose = 'crouch'; squash = 0.16 * Math.max(0, f.land / 0.22); } }
+
+    f.face += (f.side - f.face) * (1 - Math.exp(-dt * 18));
+    f.scale = (f.face < 0 ? -1 : 1) * Math.max(0.5, Math.abs(f.face));
+    f.rig.boxed = !!(base && c.inside && !cafe.isTall(base)); // its tail is in the box too
+    f.rig.hang = !!(base && !c.inside && !f.jump && cafe.seat(base) > 80);
+    // Paws are pinned to the floor, or to the thing the cat stands on.
+    const ground = base ? { x: base.x, y: base.y, id: base.id } : { x: 0, y: 0, id: 0 };
+    f.rig.update(pose, dt, this.time, { x: f.x, y: f.y, vx: f.vx, vy: f.vy, face: f.scale, ground, air, pitch, squash }, look);
+    if (!air && Math.hypot(f.vx, f.vy) > 220 && Math.random() < dt * 9) this.bits.push({ kind: 'dust', x: f.x - f.side * 40, y: f.y, vx: -f.side * 30, vy: -14, age: 0, life: 0.6 });
     return f;
   }
 
+  // The body speeds up and slows down like something with weight, instead of starting and stopping dead.
+  follow(f, to, dt) {
+    const stiff = 11;
+    for (let left = dt; left > 0; left -= 0.01) {
+      const h = Math.min(0.01, left);
+      f.vx += (stiff * stiff * (to.x - f.x) - 2 * stiff * f.vx) * h;
+      f.vy += (stiff * stiff * (to.y - f.y) - 2 * stiff * f.vy) * h;
+      f.x += f.vx * h;
+      f.y += f.vy * h;
+    }
+  }
+
+  // What a cat is looking at: your finger, what it is busy with, or something moving nearby.
+  interest(cafe, c, f) {
+    const near = (p, reach) => p && Math.hypot(p.x - f.x, p.y - f.y) < reach;
+    const finger = this.finger && this.time - this.finger.time < 1.5 ? this.finger : null;
+    let at = null;
+    if (near(finger, 520)) at = finger;
+    else if (typeof c.act.target === 'string') { const o = cafe.cat(c.act.target); at = o && { x: o.x, y: o.y - o.z - 80 }; }
+    else if (c.act.target && c.act.target !== c.on) { const o = cafe.object(c.act.target); at = o && { x: o.x, y: o.y - o.z - cafe.def(o).height / 2 }; }
+    if (!at) {
+      const moving = cafe.state.objects.find((o) => (o.held || cafe.isRolling(o)) && near(o, 600)) ?? cafe.state.cats.find((o) => o !== c && o.act.run && near(o, 500));
+      if (moving) at = { x: moving.x, y: moving.y - moving.z - 40 };
+    }
+    if (!at) return null;
+    const limit = (v) => Math.max(-1, Math.min(1, v));
+    return { x: limit(((at.x - f.x) * c.dir) / 220), y: limit((at.y - (f.y - f.z - 80)) / 220) };
+  }
+
   pose(cafe, c) {
+    const busy = (cafe.state.tick - (c.act.started ?? 0)) / 10; // seconds
     const { act } = c;
     const icon = c.thought?.icon;
     if (act.phase === 'go') return ['flee', 'hide'].includes(act.type) ? 'flee' : act.run ? 'run' : 'walk';
     if (c.inside) return act.type === 'hide' ? 'scared' : 'sit';
-    if (act.type === 'nap') return icon === 'smug' ? 'smug' : 'sleep';
+    if (act.type === 'nap') {
+      if (icon === 'smug') return 'smug';
+      const bed = c.on ? cafe.object(c.on) : null;
+      if (icon === 'love') return 'belly'; // rolls over for a pat
+      if (bed && cafe.has(bed, 'soft') && busy < 3.5) return 'knead';
+      return busy > 9 && (c.act.started ?? 0) % 3 === 0 ? 'belly' : 'sleep'; // some naps are deeper than others
+    }
     if (icon === 'love' && act.type !== 'visit') return 'love';
     if (icon === 'smug') return 'smug';
-    if (act.type === 'play with') return c.on && !cafe.object(act.target)?.on ? 'loaf' : 'bat';
+    if (act.type === 'play with') return c.on && !cafe.object(act.target)?.on ? 'loaf' : busy < 1.3 ? 'wiggle' : 'bat';
     return { eat: 'eat', sniff: 'sniff', 'knock over': 'paw', groom: 'groom', visit: 'love', ask: 'ask', perch: 'loaf', stretch: 'stretch' }[act.type] ?? 'sit';
   }
 
@@ -167,7 +237,7 @@ export class Display {
       const p = i.figure ?? i.at;
       g.save();
       g.translate(p.x, p.y - p.z);
-      if (i.isCat) { g.scale((p.face < 0 ? -1 : 1) * Math.max(0.55, Math.abs(p.face)), 1); i.figure.rig.draw(g); }
+      if (i.isCat) { g.scale(p.scale, 1); i.figure.rig.draw(g); }
       else this.drawObject(g, cafe, i.thing, t);
       g.restore();
     }
@@ -242,7 +312,7 @@ export class Display {
     else if (rolling) { g.translate(0, Math.sin(t * 40) * 1.2); g.rotate(Math.sin(t * 17) * 0.012); }
     if (o.held) { g.rotate(Math.sin(t * 5) * 0.03); g.scale(1.05, 1.05); }
     if (properties.includes('soft')) { // soft things sink under a cat
-      const load = cafe.riders(o).some((c) => !this.figures.get(c.id)?.hop) ? 1 : 0;
+      const load = cafe.riders(o).some((c) => !this.figures.get(c.id)?.jump) ? 1 : 0;
       const sink = this.sink ??= new Map();
       const now = (sink.get(o.id) ?? 0) + (load - (sink.get(o.id) ?? 0)) * 0.15;
       sink.set(o.id, now); g.scale(1 + now * 0.04, 1 - now * 0.1);
@@ -354,15 +424,16 @@ export class Display {
   // What is under a finger? Small things get a bigger touch area.
   find(cafe, px, py) {
     const { x, y } = this.toRoom(px, py);
-    const hits = this.order(cafe).reverse().filter(({ thing, isCat }) => {
+    const under = (margin) => this.order(cafe).reverse().find(({ thing, isCat }) => {
       const width = isCat ? 120 : cafe.def(thing).width;
       const height = isCat ? 125 : cafe.def(thing).height;
-      const padX = Math.max(6, (84 - width) / 2);
-      const padY = Math.max(6, (84 - height) / 2);
-      const foot = thing.y - thing.z;
-      return Math.abs(x - thing.x) < width / 2 + padX && y < foot + padY && y > foot - height - padY;
+      const padX = margin ? Math.max(6, (84 - width) / 2) : 0;
+      const padY = margin ? Math.max(6, (84 - height) / 2) : 0;
+      const seen = (isCat && this.figures.get(thing.id)) || thing; // where it is on screen
+      const foot = seen.y - seen.z;
+      return Math.abs(x - seen.x) < width / 2 + padX && y < foot + padY && y > foot - height - padY;
     });
-    return hits[0] ?? null;
+    return under(false) ?? under(true) ?? null; // exactly under the finger comes first
   }
 
   // The window and the ceiling lights can be tapped too.

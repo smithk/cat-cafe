@@ -171,12 +171,112 @@ function leave(cat) {
   cat.inside = false;
 }
 
-function climb(cafe, cat, o, inside = false) {
+// Where a cat has to get up onto (or into) something for what it wants to do.
+// Tall things to hide in are hidden behind instead.
+function seatFor(cafe, cat) {
+  const { act } = cat;
+  const o = typeof act.target === 'number' && act.type !== 'carry' ? cafe.object(act.target) : null;
+  if (!o || o.held) return null;
+  if (o.on) { // the thing stands on something else: sit next to it
+    const base = cafe.object(o.on);
+    return { base, inside: false, dx: clamp(o.x - base.x + (o.x > base.x ? -75 : 75), -90, 90) };
+  }
+  const inside = act.type === 'explore' || act.type === 'hide';
+  const onto = inside || act.type === 'steal spot' || act.type === 'perch'
+    || (act.type === 'nap' && (cafe.has(o, 'soft') || cafe.isSurface(o)))
+    || (act.type === 'play with' && cafe.def(o).actions.includes('roll'));
+  if (!onto) return null;
   const sharing = cafe.riders(o).filter((c) => c !== cat);
-  const room = cafe.def(o).width / 2 - 30;
-  cat.on = o.id;
-  cat.inside = inside;
-  cat.dx = sharing.length ? (sharing[0].dx > 0 ? -45 : 45) : clamp(cat.x - o.x, -Math.max(0, room * 0.3), Math.max(0, room * 0.3));
+  const room = Math.max(0, cafe.def(o).width / 2 - 30) * 0.3;
+  const dx = act.type === 'steal spot' || (inside && !sharing.length) ? 0 : sharing.length ? (sharing[0].dx > 0 ? -45 : 45) : clamp(cat.x - o.x, -room, room);
+  const things = inside ? [] : cafe.state.objects.filter((x) => x.on === o.id);
+  if (things.length) { // sit where there is room, not behind the teacup
+    const reach = Math.max(0, cafe.def(o).width / 2 - 35);
+    const space = (d) => Math.min(100, ...things.map((x) => Math.abs(x.x - o.x - d)), ...sharing.map((c) => Math.abs(c.dx - d)));
+    const best = [0, -0.5, 0.5, -1, 1].map((k) => k * reach).reduce((a, b) => (space(b) > space(a) + 1 ? b : a));
+    return { base: o, inside, behind: false, dx: best };
+  }
+  return { base: o, inside, behind: inside && cafe.isTall(o), dx };
+}
+
+// A free place on the floor beside something, to jump from or land on.
+function besides(cafe, o, towards) {
+  const reach = cafe.def(o).width / 2 + 58;
+  const fits = (x) => x > 45 && x < ROOM.width - 45;
+  const side = towards < o.x ? -1 : 1;
+  const x = fits(o.x + side * reach) ? o.x + side * reach : o.x - side * reach;
+  return { x: clamp(x, 45, ROOM.width - 45), y: clamp(o.y + 24, ROOM.floorTop, ROOM.floorBottom) };
+}
+
+// ---- jumping ----
+// A jump is a crouch, then a real arc: up fast, slow at the top, down fast.
+
+function startJump(cafe, cat, to, crouch) {
+  const jump = { x0: cat.x, y0: cat.y, z0: cat.z, x1: 0, y1: 0, z1: 0, dx: 0, base: null, inside: false, wasInside: cat.inside, at: cafe.state.tick, crouch, air: 0, arrive: false, ...to };
+  cat.jump = jump;
+  aim(cafe, jump);
+  const peak = peakOf(jump);
+  jump.air = Math.max(4, Math.round((Math.sqrt(peak - jump.z0) + Math.sqrt(peak - jump.z1)) / 3.4));
+  if (Math.abs(jump.x1 - cat.x) > 5) cat.dir = jump.x1 > cat.x ? 1 : -1;
+  if (!crouch) leave(cat);
+}
+
+function aim(cafe, jump) { // the furniture may be moving
+  const base = jump.base && cafe.object(jump.base);
+  if (!base) return;
+  jump.x1 = base.x + jump.dx;
+  jump.y1 = base.y;
+  jump.z1 = base.z + (jump.inside ? cafe.insideHeight(base) : cafe.seat(base));
+}
+
+const peakOf = (j) => Math.max(j.z0, j.z1) + 14 + Math.abs(j.z1 - j.z0) * 0.06 + Math.abs(j.x1 - j.x0) * 0.05;
+
+// Where a jumping cat is at any moment. The display uses this too, for smooth arcs.
+export function jumpAt(j, tick) {
+  const k = clamp((tick - j.at - j.crouch) / j.air);
+  const peak = peakOf(j);
+  const up = Math.sqrt(peak - j.z0);
+  const top = up / (up + Math.sqrt(peak - j.z1));
+  const z = k < top ? peak - (peak - j.z0) * ((k - top) / top) ** 2 : peak - (peak - j.z1) * ((k - top) / (1 - top)) ** 2;
+  return { x: j.x0 + (j.x1 - j.x0) * k, y: j.y0 + (j.y1 - j.y0) * k, z, k, top };
+}
+
+function jumpDown(cafe, cat, towards, crouch) {
+  const base = cafe.object(cat.on);
+  if (!base || (cat.inside && cafe.isTall(base))) return leave(cat); // it was only standing behind it
+  const spot = besides(cafe, base, towards);
+  startJump(cafe, cat, { x1: spot.x, y1: spot.y, z1: 0 }, crouch);
+}
+
+function keepJumping(cafe, cat) {
+  const { jump } = cat;
+  const { tick } = cafe.state;
+  if (jump.base) {
+    const base = cafe.object(jump.base);
+    if (!base || base.held) { // it was taken away in mid-air
+      jump.lost = true;
+      cat.jump = null;
+      leave(cat);
+      say(cafe, cat, 'surprised', 3);
+      return rest(cafe, cat, 2);
+    }
+    aim(cafe, jump);
+  }
+  const from = cat.on && cafe.object(cat.on);
+  if (tick - jump.at <= jump.crouch) {
+    if (from) { jump.x0 = from.x + cat.dx; jump.y0 = from.y; }
+    return;
+  }
+  const at = jumpAt(jump, tick);
+  leave(cat);
+  cat.x = at.x; cat.y = at.y; cat.z = at.z;
+  // Passing over the rim: from now on the box is in front of the cat, or no longer is.
+  cat.inside = jump.inside ? at.k > Math.max(0.6, at.top) : jump.wasInside && at.k < Math.min(0.4, at.top);
+  if (at.k < 1) return;
+  cat.jump = null;
+  cat.inside = jump.inside;
+  if (jump.base) { cat.on = jump.base; cat.dx = cat.dxTo = jump.dx; }
+  if (jump.arrive) arrive(cafe, cat);
 }
 
 export function dropCarried(cafe, cat) {
@@ -195,12 +295,17 @@ function goal(cafe, cat) {
   if (act.target !== null && act.type !== 'carry') {
     const o = cafe.object(act.target);
     if (!o || o.held) return null;
-    const base = o.on ? cafe.object(o.on) : o;
-    const onto = ['nap', 'steal spot', 'perch', 'explore', 'hide'].includes(act.type) || base !== o;
-    const side = onto ? 0 : cafe.def(o).width / 2 + 38;
-    let x = base === o ? o.x : o.x + (o.x > base.x ? -75 : 75);
-    if (side) x += (cat.x < o.x && o.x - side > ROOM.side) || o.x + side > ROOM.width - ROOM.side ? -side : side;
-    return { x: clamp(x, 40, ROOM.width - 40), y: base.y };
+    const seat = seatFor(cafe, cat);
+    if (seat) return seat.behind ? { x: seat.base.x, y: seat.base.y } : besides(cafe, seat.base, cat.x);
+    if (act.type === 'nap') { // lies down in front of a warm thing, beside any cat already there
+      const y = Math.min(ROOM.floorBottom, o.y + 34);
+      const free = (x) => cafe.state.cats.every((c) => c === cat || c.on || Math.abs(c.x - x) > 110 || Math.abs(c.y - y) > 40);
+      const x = [0, -130, 130, -260, 260].map((d) => o.x + d).find((v) => v > ROOM.side && v < ROOM.width - ROOM.side && free(v));
+      return { x: x ?? clamp(o.x, ROOM.side, ROOM.width - ROOM.side), y };
+    }
+    const side = cafe.def(o).width / 2 + 38;
+    const left = (cat.x < o.x && o.x - side > ROOM.side) || o.x + side > ROOM.width - ROOM.side;
+    return { x: clamp(o.x + (left ? -side : side), 40, ROOM.width - 40), y: o.y };
   }
   return { x: act.x ?? cat.x, y: act.y ?? cat.y };
 }
@@ -241,13 +346,28 @@ function walk(cafe, cat) {
     say(cafe, cat, 'puzzled');
     return rest(cafe, cat, 2);
   }
-  const here = cat.on && (cat.on === cat.act.target || cafe.object(cat.act.target)?.on === cat.on);
-  if (!here) leave(cat);
+  const seat = seatFor(cafe, cat);
+  if (cat.on) {
+    if (seat?.base.id === cat.on && seat.inside === cat.inside) { cat.dxTo = seat.dx; return arrive(cafe, cat); }
+    const hurry = ['hide', 'flee'].includes(cat.act.type);
+    return jumpDown(cafe, cat, to.x, hurry ? 0 : 3);
+  }
   const d = distance(cat, to);
   const speed = cat.act.run ? RUN : WALK;
-  if (here || d <= speed) {
-    if (!here) { cat.x = to.x; cat.y = to.y; }
-    return arrive(cafe, cat);
+  if (d <= speed) {
+    cat.x = to.x;
+    cat.y = to.y;
+    if (!seat) return arrive(cafe, cat);
+    if (cat.act.type === 'nap' && cafe.riders(seat.base).some((c) => c !== cat && friend(cat, c) < 0.35)) { // someone got there first
+      say(cafe, cat, 'sad');
+      return rest(cafe, cat, 3);
+    }
+    if (seat.behind) {
+      Object.assign(cat, { on: seat.base.id, inside: true, dx: 0, dxTo: 0 });
+      return arrive(cafe, cat);
+    }
+    const height = cafe.seat(seat.base);
+    return startJump(cafe, cat, { base: seat.base.id, inside: seat.inside, dx: seat.dx, arrive: true }, cat.act.run ? 1 : height > 120 ? 6 : 3);
   }
   const step = stepAround(cafe, cat, to, { x: ((to.x - cat.x) / d) * speed, y: ((to.y - cat.y) / d) * speed }, speed);
   if (Math.abs(step.x) > 2) cat.dir = step.x > 0 ? 1 : -1;
@@ -272,44 +392,23 @@ function arrive(cafe, cat) {
   if (o) {
     cat.memory.seen[o.id] = cafe.state.tick;
     if (o.x !== cat.x) cat.dir = o.x > cat.x ? 1 : -1;
-    if (o.on && ['knock over', 'eat', 'play with', 'sniff', 'steal food'].includes(act.type)) {
-      const base = cafe.object(o.on);
-      climb(cafe, cat, base);
-      cat.dx = clamp(o.x - base.x + (o.x > base.x ? -75 : 75), -90, 90);
-      cat.dir = o.x > base.x + cat.dx ? 1 : -1;
-    }
+    if (o.on && cat.on === o.on) cat.dir = o.x > cafe.object(o.on).x + cat.dxTo ? 1 : -1;
   }
   if (other) cat.dir = other.x > cat.x ? 1 : -1;
 
   switch (act.type) {
     case 'nap': {
       const taken = cafe.riders(o).filter((c) => c !== cat);
-      if (taken.some((c) => friend(cat, c) < 0.35)) { // someone got there first
-        say(cafe, cat, 'sad');
-        return rest(cafe, cat, 3);
-      }
-      if (cafe.has(o, 'soft') || cafe.isSurface(o)) climb(cafe, cat, o);
-      else { // lies down in front of a warm thing, beside any cat already there
-        cat.y = Math.min(ROOM.floorBottom, o.y + 34);
-        const free = (x) => cafe.state.cats.every((c) => c === cat || c.on || Math.abs(c.x - x) > 110 || Math.abs(c.y - cat.y) > 40);
-        const spot = [0, -130, 130, -260, 260].map((d) => o.x + d).find((x) => x > ROOM.side && x < ROOM.width - ROOM.side && free(x));
-        if (spot !== undefined) cat.x = spot;
-      }
       if (taken[0]) cafe.log(`${me} and ${nameOf(cafe, taken[0])} shared ${cafe.name(o)}.`);
       cat.memory.places[o.id] = clamp((cat.memory.places[o.id] ?? 0) + 0.2);
       return settle(cafe, cat, 24);
     }
     case 'steal spot': {
       const victims = cafe.riders(o).filter((c) => c !== cat);
-      climb(cafe, cat, o);
-      cat.dx = 0;
       for (const v of victims) {
         if (v.carrying) dropCarried(cafe, v);
-        leave(v);
-        v.x = clamp(v.x + (cafe.random() < 0.5 ? -110 : 110), ROOM.side, ROOM.width - ROOM.side);
-        v.y = Math.min(ROOM.floorBottom, o.y + 40);
-        rest(cafe, v, 4);
-        v.dir = o.x > v.x ? 1 : -1;
+        rest(cafe, v, 5);
+        jumpDown(cafe, v, o.x + (cafe.random() < 0.5 ? -1 : 1), 0); // off you go
         befriend(v, cat, -0.15);
         say(cafe, v, 'annoyed', 5);
       }
@@ -355,15 +454,12 @@ function arrive(cafe, cat) {
     case 'knock over':
       return settle(cafe, cat, 5);
     case 'perch':
-      climb(cafe, cat, o);
       cat.memory.places[o.id] = clamp((cat.memory.places[o.id] ?? 0) + 0.1);
       return settle(cafe, cat, 14);
     case 'explore':
     case 'hide':
-      climb(cafe, cat, o, true);
       return settle(cafe, cat, act.type === 'hide' ? 9 : 13);
     case 'play with':
-      if (cafe.def(o).actions.includes('roll') && !o.on) climb(cafe, cat, o);
       settle(cafe, cat, 7);
       if (cat.on === o.id && !cafe.isRolling(o)) cafe.log(`${me} climbed onto ${cafe.name(o)} and went for a drive.`);
       return cafe.activate(o, cat);
@@ -487,7 +583,7 @@ function finish(cafe, cat) {
 
 export function startle(cafe, cat, o, cause) {
   const { tick } = cafe.state;
-  if (cat.calmUntil > tick || cat.on === o.id) return;
+  if (cat.calmUntil > tick || cat.on === o.id || cat.jump) return;
   const { fears } = cafe.catDef(cat);
   const reach = is(cafe, cat, 'shy') ? 330 : 230;
   if (distance(cat, o) > reach) return;
@@ -497,7 +593,6 @@ export function startle(cafe, cat, o, cause) {
   cat.memory.scares[o.id] = clamp((cat.memory.scares[o.id] ?? 0) + 0.2, 0, 0.8);
   if (cat.carrying) dropCarried(cafe, cat);
   const asleep = cat.act.type === 'nap' && cat.act.phase === 'do';
-  leave(cat);
   const me = nameOf(cafe, cat);
   if (cause === cat) cafe.log(`${me} touched ${cafe.name(o)} and scared itself.`);
   else if (cause) { cafe.log(`${nameOf(cafe, cause)} set off ${cafe.name(o)} and ${me} fled.`); befriend(cat, cause, -0.05); }
@@ -517,12 +612,11 @@ export function startle(cafe, cat, o, cause) {
 // Smells are noticed in passing, without a full panic.
 function notice(cafe, cat) {
   const { tick } = cafe.state;
-  if (cat.calmUntil > tick || !cafe.catDef(cat).fears.includes('smelly')) return;
+  if (cat.calmUntil > tick || cat.jump || !cafe.catDef(cat).fears.includes('smelly')) return;
   const o = cafe.state.objects.find((x) => cafe.has(x, 'smelly') && !cafe.isEmpty(x) && !x.held && distance(x, cat) < 130
     && !(cat.act.type === 'eat' && cat.act.target === x.id));
   if (!o) return;
   cat.calmUntil = tick + seconds(20);
-  leave(cat);
   if (cat.carrying) dropCarried(cafe, cat);
   cafe.log(`${nameOf(cafe, cat)} smelled ${cafe.name(o)} and left at once.`);
   begin(cafe, cat, 'flee');
@@ -545,19 +639,24 @@ export function thinkAndMove(cafe, cat) {
   if (cat.thought && cat.thought.until <= tick) cat.thought = null;
   if (tick % 5 === 0) notice(cafe, cat);
 
-  if (cat.act.phase === 'go') walk(cafe, cat);
+  if (cat.jump) keepJumping(cafe, cat);
+  else if (cat.act.phase === 'go') walk(cafe, cat);
   else keepDoing(cafe, cat);
 
   // Stay on top of (or inside) whatever the cat is using.
   const o = cat.on ? cafe.object(cat.on) : null;
   if (cat.on && !o) leave(cat);
-  let height = 0;
   if (o) {
+    const step = (cat.dxTo ?? cat.dx) - cat.dx; // walks along the top, if it has to
+    cat.dx += Math.max(-9, Math.min(9, step));
     cat.x = o.x + cat.dx;
     cat.y = o.y;
-    height = o.z + (cat.inside ? 12 : cafe.seat(o));
+    cat.z = o.z + (cat.inside ? cafe.insideHeight(o) : cafe.seat(o));
+    cat.fall = 0;
+  } else if (!cat.jump && cat.z > 0) { // whatever it was on is gone
+    cat.fall = (cat.fall ?? 0) + 6;
+    cat.z = Math.max(0, cat.z - cat.fall);
   }
-  cat.z = Math.abs(cat.z - height) < 2 ? height : cat.z + (height - cat.z) * 0.4;
 
   const loot = cat.carrying ? cafe.object(cat.carrying) : null;
   if (loot) { loot.x = cat.x + cat.dir * 62; loot.y = cat.y; loot.z = 30; loot.on = null; }

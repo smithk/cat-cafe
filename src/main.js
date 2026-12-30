@@ -76,8 +76,11 @@ async function start() {
   // ---- touching the room: every finger can hold its own object ----
   const fingers = new Map();
 
+  function pointAt(e) { display.finger = { ...display.toRoom(e.clientX, e.clientY), time: display.time }; }
+
   function pointerDown(e) {
     wakeSound();
+    pointAt(e);
     const kind = e.target.dataset?.kind;
     if (kind) fingers.set(e.pointerId, { kind, x: e.clientX, y: e.clientY });
     else if (e.target === $('room')) {
@@ -101,6 +104,7 @@ async function start() {
   }
 
   function pointerMove(e) {
+    pointAt(e);
     const f = fingers.get(e.pointerId);
     if (!f || f.cat) return;
     if (!f.moving && Math.hypot(e.clientX - f.x, e.clientY - f.y) < 9) return;
@@ -249,7 +253,13 @@ async function start() {
     }));
   }
 
+  // The buttons go away by themselves, so they do not cover a cat for long.
+  let chosen = null;
+  let chosenAt = 0;
+  $('object-buttons').addEventListener('pointerdown', () => { chosenAt = performance.now(); });
   function placeButtons() {
+    if (selected !== chosen || (selected && cafe.object(selected)?.held)) { chosen = selected; chosenAt = performance.now(); }
+    if (selected && performance.now() - chosenAt > 6000) selected = null;
     const box = $('object-buttons');
     const o = selected && cafe.object(selected);
     box.hidden = !o || o.held || !!cafe.state.cats.some((c) => c.carrying === o.id);
