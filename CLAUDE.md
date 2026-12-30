@@ -32,7 +32,16 @@ A cozy sandbox game for iPad Safari, made by a parent with two kids. Players bui
 
 ## Current status
 
-Nothing is built yet. Next: step 1 of the build order. Update this section at the end of each work session with what works, what is unfinished, and any decisions made.
+Step 1, version 0.2.0, is built and tested in desktop Chrome with touch emulation. It has not been tried on a real iPad.
+
+- **Works:** drag, flip, remove; three cats with utility AI; diary; debug view (menu, "Show cat thoughts"); sounds; autosave; export and import; offline play and automatic updates.
+- **Look:** storybook style (watercolour and wobbly pencil), chosen so the kids' own drawings will fit in. Day or night and ceiling lights are part of the cafe state; the lamp and stove also cast light. They only change the look so far, not what the cats do.
+- **Art:** pictures in `assets/objects/` and `assets/room/` are painted by `tools/art/`. `node tools/make-art.js [name]` repaints them and overwrites hand-made replacements. Cats are drawn live from a skeleton in `src/draw-cat.js`, using the colours, pattern, build and collar in `data/cats.json`.
+- **Next:** play it on the iPads and tune the cats until step 1's "done when" is true.
+- **Placeholders:** the cats and objects were not chosen by the kids yet. They edit `data/cats.json`, `data/objects.json` and `assets/objects/`.
+- **Decisions:** food refills and tipped things right themselves after a while, so nothing is lost. The first tap on an object selects it, the second uses it. Replacing a cafe keeps the previous one, which the menu can bring back. Petting only lowers a cat's need for company; bonds come in step 4. Only the actions and triggers used by the first ten objects exist (see `src/sim/content.js`).
+- **Commands:** `npm test`, `npm run watch-cats -- 5 1` (prints five minutes of cat events), `node tools/serve.js` (play locally).
+- **Each release:** raise the version in both `src/version.js` and `sw.js`, and list new files in `sw.js`. A test checks this.
 
 ## Cats
 

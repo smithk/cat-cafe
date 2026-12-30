@@ -1,0 +1,9 @@
+{
+  "name": "cat-cafe",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "watch-cats": "node tools/watch-cats.js"
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "cats": [
+    {
+      "id": "mochi",
+      "name": "Mochi",
+      "build": "round",
+      "collar": "#5f8c86",
+      "fur": "#f6e7d2",
+      "patches": "#e0a468",
+      "eyes": "#5a8f4e",
+      "pattern": "patches",
+      "loves": ["warm", "soft"],
+      "fears": ["noisy"],
+      "traits": ["lazy", "bossy", "shy"],
+      "habit": "steals spots"
+    },
+    {
+      "id": "biscuit",
+      "name": "Biscuit",
+      "build": "scruffy",
+      "collar": "#5a6ea6",
+      "fur": "#e8944a",
+      "patches": "#b9632a",
+      "eyes": "#7a5a1e",
+      "pattern": "stripes",
+      "loves": ["tasty"],
+      "fears": [],
+      "traits": ["greedy", "clingy", "clumsy", "brave"],
+      "habit": "steals food"
+    },
+    {
+      "id": "pixel",
+      "name": "Pixel",
+      "build": "sleek",
+      "collar": "#c04d5a",
+      "fur": "#4b4a5e",
+      "patches": "#f4f1ea",
+      "eyes": "#e8c63f",
+      "pattern": "socks",
+      "loves": ["high", "shiny"],
+      "fears": ["smelly"],
+      "traits": ["nosy", "playful"],
+      "habit": "knocks things over"
+    }
+  ]
+}

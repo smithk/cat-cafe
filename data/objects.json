@@ -1,0 +1,24 @@
+{
+  "objects": [
+    { "id": "cushion", "name": "cushion", "picture": "cushion.png", "width": 200, "height": 80, "seat": 48,
+      "properties": ["soft"], "actions": [], "triggers": [] },
+    { "id": "heater", "name": "heater", "picture": "heater.png", "width": 150, "height": 140,
+      "properties": ["warm"], "actions": [], "triggers": [] },
+    { "id": "shelf", "name": "tall shelf", "picture": "shelf.png", "width": 250, "height": 320, "seat": 314,
+      "properties": ["high"], "actions": [], "triggers": [] },
+    { "id": "box", "name": "cardboard box", "picture": "box.png", "width": 190, "height": 120,
+      "properties": ["hideable"], "actions": [], "triggers": [] },
+    { "id": "bun", "name": "fish bun", "picture": "bun.png", "width": 96, "height": 62,
+      "properties": ["tasty", "smelly"], "actions": [], "triggers": [] },
+    { "id": "teacup", "name": "teacup", "picture": "teacup.png", "width": 76, "height": 62,
+      "properties": ["breakable", "shiny"], "actions": [], "triggers": [] },
+    { "id": "bell", "name": "bell", "picture": "bell.png", "width": 80, "height": 84,
+      "properties": ["noisy", "shiny"], "actions": ["make a sound", "shake"], "triggers": ["tap", "cat touches it"] },
+    { "id": "vacuum", "name": "robot vacuum", "picture": "vacuum.png", "width": 150, "height": 54, "seat": 44,
+      "properties": ["noisy", "scary"], "actions": ["roll"], "triggers": ["tap", "timer", "cat touches it"] },
+    { "id": "plant", "name": "smelly plant", "picture": "plant.png", "width": 160, "height": 220,
+      "properties": ["smelly", "hideable"], "actions": ["shake"], "triggers": ["tap", "cat touches it"] },
+    { "id": "lamp", "name": "shiny lamp", "picture": "lamp.png", "width": 120, "height": 270,
+      "properties": ["shiny", "warm"], "actions": ["glow"], "triggers": ["tap", "cat touches it"] }
+  ]
+}

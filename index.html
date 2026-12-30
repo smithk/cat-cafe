@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <title>Cat Cafe</title>
+  <meta name="theme-color" content="#5b3f35">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Cat Cafe">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icons/icon-180.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="room" aria-label="The cat cafe"></canvas>
+
+  <div id="corner">
+    <button id="night" aria-label="Day or night">☀️</button>
+    <button id="lights" aria-label="Ceiling lights">💡</button>
+    <button id="open-diary" aria-label="Cafe diary">📖</button>
+    <button id="open-menu" aria-label="Menu">☰</button>
+  </div>
+
+  <div id="object-buttons" hidden>
+    <button id="use" aria-label="Use">👆</button>
+    <button id="flip" aria-label="Flip">↔</button>
+    <button id="remove" aria-label="Remove">✕</button>
+  </div>
+
+  <div id="tray" aria-label="Drag something into the cafe"></div>
+  <button id="toggle-tray" aria-label="Show or hide the furniture">🪑</button>
+
+  <section id="diary" class="panel" hidden>
+    <header><h2>Cafe diary</h2><button class="close" aria-label="Close">✕</button></header>
+    <ol id="diary-list"></ol>
+  </section>
+
+  <section id="menu" class="panel" hidden>
+    <header><h2>Cat Cafe</h2><button class="close" aria-label="Close">✕</button></header>
+    <button id="sound"></button>
+    <button id="export">Save cafe to a file</button>
+    <button id="import">Open a cafe file</button>
+    <button id="debug">Show cat thoughts</button>
+    <button id="restart">Start a new cafe</button>
+    <button id="bring-back" hidden>Bring back the previous cafe</button>
+    <input id="import-file" type="file" accept=".json,application/json" hidden>
+    <p id="menu-note" role="status"></p>
+    <p id="version"></p>
+  </section>
+
+  <div id="debug-view" hidden></div>
+  <div id="turn">Turn your iPad sideways 🐈</div>
+  <div id="trouble" hidden></div>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
