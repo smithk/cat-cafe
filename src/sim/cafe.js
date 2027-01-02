@@ -2,7 +2,8 @@
 // No browser code here, so it can run in tests and later on a server.
 // Same content + same state + same actions = same result, always.
 
-import { thinkAndMove, startle, dropCarried, say } from './cats.js';
+import { thinkAndMove, startle, dropCarried, petCat, say } from './cats.js';
+import { SPOTS } from './content.js';
 
 export const TICKS_PER_SECOND = 10;
 export const ROOM = { width: 1400, height: 1000, floorTop: 480, floorBottom: 940, side: 70 };
@@ -100,7 +101,7 @@ export class Cafe {
       i += 1;
       if (this.state.cats.some((c) => c.id === def.id)) continue;
       this.state.cats.push({
-        id: def.id, x: 200 + ((i * 330) % 1000), y: 760 + ((i * 47) % 120), z: 0, dir: 1, on: null, dx: 0, dxTo: 0, inside: false, jump: null, fall: 0,
+        id: def.id, x: 200 + ((i * 330) % 1000), y: 760 + ((i * 47) % 120), z: 0, dir: 1, on: null, dx: 0, dxTo: 0, inside: false, jump: null, fall: 0, petted: null,
         needs: Object.fromEntries(NEEDS.map((n) => [n, 0.2 + this.random() * 0.4])),
         memory: { places: {}, friends: {}, scares: {}, seen: {} },
         act: { type: 'sit', phase: 'do', until: this.state.tick + seconds(1 + this.random() * 3) },
@@ -229,10 +230,8 @@ export class Cafe {
       case 'pet': {
         const c = this.cat(action.cat);
         if (!c) return null;
-        c.needs.company = Math.max(0, c.needs.company - 0.3);
-        say(this, c, 'love', 2.5);
-        this.emit('purr', { cat: c.id });
-        if (c.act.type === 'ask' && c.act.phase === 'do') this.log(`${this.catDef(c).name} asked for a pat and got one.`);
+        if (action.where !== undefined && !SPOTS.includes(action.where)) return null;
+        petCat(this, c, action.where ?? 'head');
         return c.id;
       }
       default:

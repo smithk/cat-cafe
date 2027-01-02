@@ -1,12 +1,12 @@
 // Lets the game open without internet.
 // Each version is stored whole under its own name, so versions never get mixed.
 // Raise VERSION with every release (same number as src/version.js).
-const VERSION = '0.3.0';
+const VERSION = '0.4.0';
 const CACHE = `cat-cafe-${VERSION}`;
 const FILES = [
   './', 'style.css', 'manifest.webmanifest',
   'src/main.js', 'src/version.js', 'src/draw.js', 'src/draw-cat.js', 'src/light.js', 'src/sound.js', 'src/storage.js',
-  'src/sim/cafe.js', 'src/sim/cats.js', 'src/sim/content.js',
+  'src/sim/cafe.js', 'src/sim/cats.js', 'src/sim/content.js', 'src/sim/tail.js',
   'data/cats.json', 'data/objects.json',
   'assets/room/room.webp', 'assets/room/day.webp', 'assets/room/night.webp', 'assets/room/pendant.png',
   'assets/icons/icon-180.png', 'assets/icons/icon-192.png', 'assets/icons/icon-512.png',

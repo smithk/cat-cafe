@@ -10,8 +10,9 @@ const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 const seconds = (s) => Math.round(s * TICKS_PER_SECOND);
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-const WALK = 12;
+const WALK = 10;
 const RUN = 34;
+const DEPTH = 2; // the floor is seen at an angle, so a step towards the player looks half as long
 // How fast each need grows, per second.
 const GROWTH = { sleepy: 0.006, hungry: 0.004, playful: 0.009, curious: 0.009, company: 0.007 };
 const FASTER = { lazy: 'sleepy', greedy: 'hungry', playful: 'playful', nosy: 'curious', clingy: 'company' };
@@ -19,7 +20,7 @@ const FASTER = { lazy: 'sleepy', greedy: 'hungry', playful: 'playful', nosy: 'cu
 const is = (cafe, cat, trait) => cafe.catDef(cat).traits.includes(trait);
 const nameOf = (cafe, cat) => cafe.catDef(cat).name;
 const friend = (cat, other) => cat.memory.friends[other.id] ?? 0;
-const resting = (cat) => cat.act.phase === 'do' && ['nap', 'perch', 'hide', 'explore'].includes(cat.act.type);
+const resting = (cat) => cat.act.phase === 'do' && ['nap', 'petted', 'perch', 'hide', 'explore'].includes(cat.act.type);
 
 export function say(cafe, cat, icon, forSeconds = 3) {
   cat.thought = { icon, until: cafe.state.tick + seconds(forSeconds) };
@@ -334,7 +335,8 @@ function stepAround(cafe, cat, to, step, speed) {
     let sign = Math.sign(-ny * step.x + nx * step.y) || 1;
     if ((cat.x - o.x) * (to.x - cat.x) < 0 && Math.abs(nx) > 0.05) sign = (nx > 0) === act.around.front ? 1 : -1;
     act.detour = (act.detour ?? 0) + 1;
-    return { x: -ny * sign * speed, y: nx * sign * speed };
+    const part = speed / Math.hypot(ny, nx * DEPTH);
+    return { x: -ny * sign * part, y: nx * sign * part };
   }
   return step;
 }
@@ -352,7 +354,7 @@ function walk(cafe, cat) {
     const hurry = ['hide', 'flee'].includes(cat.act.type);
     return jumpDown(cafe, cat, to.x, hurry ? 0 : 3);
   }
-  const d = distance(cat, to);
+  const d = Math.hypot(to.x - cat.x, (to.y - cat.y) * DEPTH);
   const speed = cat.act.run ? RUN : WALK;
   if (d <= speed) {
     cat.x = to.x;
@@ -579,6 +581,76 @@ function finish(cafe, cat) {
   choose(cafe, cat);
 }
 
+// ---- being petted ----
+// Every cat likes some spots and dislikes others. Nothing bad happens when a player
+// guesses wrong: the cat shows what it thinks, and if that is ignored it walks away.
+
+const PURRS = {
+  head: (me) => `${me} pushed its head into your hand.`,
+  chin: (me) => `${me} held its chin up for more.`,
+  back: (me) => `${me} arched its back to be stroked.`,
+  belly: (me) => `${me} wriggled happily while its belly was rubbed.`,
+  tail: (me) => `${me} let you touch its tail.`,
+  paws: (me) => `${me} played with your finger.`,
+};
+const GRUMBLES = {
+  head: (me) => `${me} ducked away from your hand.`,
+  chin: (me) => `${me} did not want its chin touched.`,
+  back: (me) => `${me} did not want to be stroked.`,
+  belly: (me) => `${me} showed its belly. It was not an invitation.`,
+  tail: (me) => `${me} would like its tail back.`,
+  paws: (me) => `${me} pulled its paw away.`,
+};
+
+const FLOP = 4; // pats it enjoys in a row before it rolls over
+
+export function petCat(cafe, cat, where) {
+  const { tick } = cafe.state;
+  const { likes = [], dislikes = [] } = cafe.catDef(cat).petting ?? {};
+  const me = nameOf(cafe, cat);
+  const { act } = cat;
+  const asleep = act.type === 'nap' && act.phase === 'do';
+  const before = cat.petted && tick - cat.petted.at < seconds(5) ? cat.petted : null;
+  // A cat that has rolled over is asking for a belly rub, even if it normally dislikes them.
+  const showing = !!before?.rolled && (act.type === 'petted' || asleep);
+  const again = before?.where === where ? before.again + 1 : 1;
+  // A spot it neither likes nor dislikes is fine for a while.
+  const how = likes.includes(where) || (showing && where === 'belly') ? 'love' : dislikes.includes(where) || again > 6 ? 'no' : 'fine';
+  const grumbles = how === 'no' ? (before?.grumbles ?? 0) + 1 : 0;
+  const happy = how === 'love' ? (before?.happy ?? 0) + 1 : how === 'no' ? 0 : before?.happy ?? 0;
+  cat.petted = { where, how, again, grumbles, happy, rolled: 0, at: tick, until: tick + seconds(how === 'no' ? 1.8 : 2.6) };
+
+  const wasAsking = act.type === 'ask' && act.phase === 'do';
+  // Busy cats notice, but carry on with what they are doing.
+  const busy = cat.jump || cat.carrying || ['flee', 'hide', 'eat', 'carry', 'knock over'].includes(act.type) || (act.type === 'play with' && act.phase === 'do');
+  if (how !== 'no' && !busy && !cat.inside && (showing || (how === 'love' && (where === 'belly' || happy >= FLOP)))) {
+    cat.petted.rolled = showing ? before.rolled : tick;
+    cat.petted.until = tick + seconds(5);
+  }
+  if (how === 'no') {
+    say(cafe, cat, 'annoyed', 2.5);
+    cafe.emit('mew', { cat: cat.id });
+    cafe.log(GRUMBLES[where](me));
+    if (busy) return;
+    if (grumbles >= 3) { // it has said so clearly enough
+      cat.petted = null;
+      begin(cafe, cat, 'wander');
+      say(cafe, cat, 'annoyed', 3);
+      cat.act.x = cat.x < ROOM.width / 2 ? Math.min(ROOM.width - 100, cat.x + 380) : Math.max(100, cat.x - 380);
+      return;
+    }
+  } else {
+    cat.needs.company = clamp(cat.needs.company - (how === 'love' ? 0.3 : 0.15));
+    say(cafe, cat, how === 'love' ? 'love' : 'smug', 2.5);
+    cafe.emit(how === 'love' ? 'purr' : 'hum', { cat: cat.id });
+    if (wasAsking) cafe.log(`${me} asked for a pat and got one.`);
+    else if (cat.petted.rolled === tick) cafe.log(`${me} rolled over for a belly rub.`);
+    else if (how === 'love') cafe.log(PURRS[where](me));
+    if (busy || asleep) return; // a happy cat sleeps on
+  }
+  cat.act = { type: 'petted', target: null, phase: 'do', started: tick, until: cat.petted.until };
+}
+
 // ---- being scared ----
 
 export function startle(cafe, cat, o, cause) {
@@ -637,6 +709,7 @@ export function thinkAndMove(cafe, cat) {
   }
   for (const id in cat.memory.scares) cat.memory.scares[id] = Math.max(0, cat.memory.scares[id] - 0.0002);
   if (cat.thought && cat.thought.until <= tick) cat.thought = null;
+  if (cat.petted && tick - cat.petted.at > seconds(6)) cat.petted = null;
   if (tick % 5 === 0) notice(cafe, cat);
 
   if (cat.jump) keepJumping(cafe, cat);

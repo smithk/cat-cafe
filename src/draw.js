@@ -3,6 +3,7 @@
 import { ROOM } from './sim/cafe.js';
 import { jumpAt } from './sim/cats.js';
 import { CatFigure } from './draw-cat.js';
+import { tailSignal } from './sim/tail.js';
 import { Light, PENDANTS } from './light.js';
 
 // Where assets/room/room.webp sits around the room, and the hole for the window panes.
@@ -93,6 +94,7 @@ export class Display {
     const y = thing.y - thing.z;
     const top = y - (event.cat ? 130 : cafe.def(thing).height);
     const add = (kind, n, spread, up) => { for (let i = 0; i < n; i++) this.bits.push({ kind, x: thing.x + (Math.random() - 0.5) * spread, y: top + Math.random() * 20, vx: (Math.random() - 0.5) * 50, vy: -up * (0.6 + Math.random() * 0.8), age: -i * 0.12, life: 1.5 }); };
+    if (event.type === 'hum') add('heart', 1, 40, 45);
     if (event.type === 'purr') add('heart', 5, 60, 55);
     if (event.type === 'ding') add('note', 3, 50, 60);
     if (event.type === 'clink') add('star', 6, 70, 80);
@@ -156,9 +158,14 @@ export class Display {
     f.on = c.on;
     if (f.land > 0) { f.land -= dt; if (!f.jump) { pose = 'crouch'; squash = 0.16 * Math.max(0, f.land / 0.22); } }
 
-    f.face += (f.side - f.face) * (1 - Math.exp(-dt * 18));
+    // Walking towards the player or away has its own view. The cat changes sides behind that turn.
+    const turned = f.rig.turnTo(f.vx, f.vy, !air && !base && ['walk', 'run', 'flee'].includes(pose), dt);
+    if (turned) f.face = f.side;
+    if (f.rig.view === 'side') f.face += (f.side - f.face) * (1 - Math.exp(-dt * 18));
     f.scale = (f.face < 0 ? -1 : 1) * Math.max(0.5, Math.abs(f.face));
     f.rig.boxed = !!(base && c.inside && !cafe.isTall(base)); // its tail is in the box too
+    f.rig.signal = tailSignal(cafe, c);
+    f.rig.shake = c.petted?.where === 'paws';
     f.rig.hang = !!(base && !c.inside && !f.jump && cafe.seat(base) > 80);
     // Paws are pinned to the floor, or to the thing the cat stands on.
     const ground = base ? { x: base.x, y: base.y, id: base.id } : { x: 0, y: 0, id: 0 };
@@ -201,11 +208,24 @@ export class Display {
     const { act } = c;
     const icon = c.thought?.icon;
     if (act.phase === 'go') return ['flee', 'hide'].includes(act.type) ? 'flee' : act.run ? 'run' : 'walk';
+    const pet = c.petted && c.petted.until > cafe.state.tick ? c.petted : null;
+    if (pet && !c.inside) {
+      const asleep = act.type === 'nap';
+      if (act.type === 'petted' || asleep) {
+        if (pet.rolled) { // first it flops down, then it rolls over
+          const { tick } = cafe.state;
+          if (tick - pet.rolled < 5) return 'snug';
+          return pet.where === 'belly' && tick - pet.at < 14 ? 'rub' : 'belly';
+        }
+        if (pet.how === 'love') return asleep && pet.where !== 'belly' ? 'snug' : { head: 'nuzzle', chin: 'chin', back: 'arch', belly: 'belly', tail: 'arch', paws: 'bat' }[pet.where];
+        if (pet.how === 'fine') return asleep ? 'snug' : 'content';
+        return { belly: 'swat', tail: 'tailback' }[pet.where] ?? 'grumpy';
+      }
+    }
     if (c.inside) return act.type === 'hide' ? 'scared' : 'sit';
     if (act.type === 'nap') {
       if (icon === 'smug') return 'smug';
       const bed = c.on ? cafe.object(c.on) : null;
-      if (icon === 'love') return 'belly'; // rolls over for a pat
       if (bed && cafe.has(bed, 'soft') && busy < 3.5) return 'knead';
       return busy > 9 && (c.act.started ?? 0) % 3 === 0 ? 'belly' : 'sleep'; // some naps are deeper than others
     }
@@ -290,7 +310,7 @@ export class Display {
     if (thing.on) return;
     const p = figure ?? at;
     const s = this.light.shadow(p.x, p.y);
-    const rx = isCat ? 52 : cafe.def(thing).width * 0.5;
+    const rx = isCat ? (figure.rig.view === 'side' ? 52 : 34) : cafe.def(thing).width * 0.5;
     const tall = isCat ? 60 : Math.min(cafe.def(thing).height, 150);
     const soft = Math.max(0.25, 1 - p.z / 300);
     g.save();
@@ -430,10 +450,17 @@ export class Display {
       const padX = margin ? Math.max(6, (84 - width) / 2) : 0;
       const padY = margin ? Math.max(6, (84 - height) / 2) : 0;
       const seen = (isCat && this.figures.get(thing.id)) || thing; // where it is on screen
+      if (isCat && seen.rig && !margin) return this.spot(thing.id, x, y) !== null;
       const foot = seen.y - seen.z;
       return Math.abs(x - seen.x) < width / 2 + padX && y < foot + padY && y > foot - height - padY;
     });
     return under(false) ?? under(true) ?? null; // exactly under the finger comes first
+  }
+
+  // Which part of a cat is at a place in the room, or null.
+  spot(id, x, y, margin = 0) {
+    const f = this.figures.get(id);
+    return f ? f.rig.spotAt((x - f.x) / f.scale, y - f.y + f.z, margin) : null;
   }
 
   // The window and the ceiling lights can be tapped too.

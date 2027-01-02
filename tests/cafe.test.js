@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { makeContent, checkContent, PROPERTIES, ACTIONS, TRIGGERS } from '../src/sim/content.js';
 import { Cafe, NEEDS, ROOM, MAX_OBJECTS } from '../src/sim/cafe.js';
+import { tailSignal, TAIL_MEANS } from '../src/sim/tail.js';
 import { VERSION } from '../src/version.js';
 
 const root = new URL('../', import.meta.url);
@@ -28,7 +29,7 @@ function randomPlayer(cafe, random, kinds) {
   const at = { x: random() * 1600 - 100, y: random() * 1100 - 50 };
   return pick([
     { type: 'place', kind: pick(kinds), ...at }, { type: 'move', id, ...at }, { type: 'drop', id, ...at }, { type: 'drop', id, ...at },
-    { type: 'flip', id }, { type: 'remove', id }, { type: 'tap', id }, { type: 'tap', id }, { type: 'pet', cat: pick(cafe.state.cats).id },
+    { type: 'flip', id }, { type: 'remove', id }, { type: 'tap', id }, { type: 'tap', id }, { type: 'pet', cat: pick(cafe.state.cats).id, where: pick(['head', 'chin', 'back', 'belly', 'tail', 'paws']) },
   ]);
 }
 
@@ -198,6 +199,77 @@ test('a cat on a shelf does not sit behind what stands there', () => {
     assert.equal(c.on, shelf.id);
     assert.ok(Math.abs(c.dx - (cup.x - shelf.x)) >= 85, `cup at ${place}, cat at ${c.dx}`);
   }
+});
+
+test('cats react to where they are petted', () => {
+  const pet = (id, where, times = 1) => {
+    const cafe = Cafe.create(content, 2);
+    const c = cafe.cat(id);
+    c.needs.company = 0.8;
+    for (let i = 0; i < times; i++) { cafe.apply({ type: 'pet', cat: id, where }); run(cafe, 5); }
+    return c;
+  };
+  for (const def of cats) {
+    for (const where of def.petting.likes) { const c = pet(def.id, where); assert.equal(c.petted.how, 'love'); assert.ok(c.needs.company < 0.55); assert.equal(c.act.type, 'petted'); }
+    for (const where of def.petting.dislikes) {
+      const c = pet(def.id, where);
+      assert.equal(c.petted.how, 'no');
+      assert.ok(c.needs.company > 0.79 && c.needs.company < 0.82, 'a wrong guess costs nothing');
+      assert.equal(pet(def.id, where, 3).act.type, 'wander', 'walks away when ignored');
+    }
+  }
+  assert.equal(pet('mochi', 'head').petted.how, 'fine');
+  assert.equal(pet('mochi', 'head', 7).petted.how, 'no', 'enough is enough');
+  assert.equal(Cafe.create(content, 1).apply({ type: 'pet', cat: 'mochi', where: 'elbow' }), null);
+});
+
+test('a cat that enjoys being petted rolls over and welcomes a belly rub', () => {
+  for (const def of cats) {
+    const cafe = Cafe.create(content, 2);
+    cafe.state.objects = []; // nothing that could scare it away
+    const c = cafe.cat(def.id);
+    const pet = (where) => { cafe.apply({ type: 'pet', cat: def.id, where }); run(cafe, 5); };
+    const spot = def.petting.likes.find((s) => s !== 'belly');
+    for (let i = 0; i < 3; i++) pet(spot);
+    assert.ok(!c.petted.rolled, 'not at once');
+    pet(spot);
+    assert.ok(c.petted.rolled, 'rolls over');
+    for (let i = 0; i < 9; i++) { pet('belly'); assert.equal(c.petted.how, 'love'); assert.ok(c.petted.rolled); }
+    run(cafe, 80);
+    assert.ok(!c.petted, 'gets up again');
+    pet('belly');
+    assert.equal(c.petted.how, def.petting.dislikes.includes('belly') ? 'no' : 'love', 'the invitation is over');
+  }
+});
+
+test('tails show what cats really feel', () => {
+  const cafe = Cafe.create(content, 2);
+  const c = cafe.cat('mochi');
+  const is = (signal, change) => {
+    Object.assign(c, { act: { type: 'sit', target: null, phase: 'do', started: 0, until: 99 }, thought: null, petted: null, carrying: null, calmUntil: 0 });
+    c.needs.company = 0.5;
+    c.memory.friends.biscuit = 0;
+    change();
+    assert.equal(tailSignal(cafe, c), signal);
+  };
+  const act = (type, phase, target = null) => { c.act = { type, phase, target, started: 0, until: 99 }; };
+  is('loose', () => {});
+  is('puffed', () => act('flee', 'go'));
+  is('tucked', () => act('hide', 'do'));
+  is('low', () => { c.calmUntil = 50; });
+  is('up', () => act('visit', 'go', 'biscuit'));
+  is('hook', () => { act('visit', 'go', 'biscuit'); c.memory.friends.biscuit = 0.6; });
+  is('quiver', () => act('ask', 'do'));
+  is('twitch', () => act('sniff', 'do'));
+  is('swish', () => act('play with', 'do'));
+  is('quiver', () => cafe.apply({ type: 'pet', cat: 'mochi', where: 'chin' }));
+  is('lash', () => cafe.apply({ type: 'pet', cat: 'mochi', where: 'paws' }));
+  is('swish', () => { for (let i = 0; i < 4; i++) cafe.apply({ type: 'pet', cat: 'mochi', where: 'head' }); }); // the warning
+  const seen = new Set();
+  const life = Cafe.create(content, 4);
+  for (let i = 0; i < 9000; i++) { life.step(); for (const cat of life.state.cats) seen.add(tailSignal(life, cat)); }
+  for (const s of seen) assert.ok(TAIL_MEANS[s], s);
+  assert.ok(seen.size >= 7, `only ${[...seen]}`);
 });
 
 test('cats never slide or teleport over the floor', () => {

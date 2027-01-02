@@ -9,7 +9,11 @@ export const TRIGGERS = ['timer', 'tap', 'cat touches it'];
 export const TRAITS = ['lazy', 'bossy', 'shy', 'greedy', 'clingy', 'clumsy', 'brave', 'nosy', 'playful'];
 export const HABITS = ['steals spots', 'steals food', 'knocks things over', 'none'];
 export const PATTERNS = ['patches', 'stripes', 'socks', 'plain'];
+// Where a cat can be petted.
+export const SPOTS = ['head', 'chin', 'back', 'belly', 'tail', 'paws'];
 export const BUILDS = ['round', 'scruffy', 'sleek'];
+// How a cat carries its tail: slow and heavy, up like a question mark, or never quite still.
+export const TAILS = ['sweepy', 'proud', 'flicky'];
 
 export function checkContent(cats, objects) {
   const problems = [];
@@ -39,6 +43,11 @@ export function checkContent(cats, objects) {
     list(c.name, 'habit', [c.habit], HABITS);
     list(c.name, 'pattern', [c.pattern], PATTERNS);
     list(c.name, 'build', [c.build], BUILDS);
+    if (c.tail !== undefined) list(c.name, 'tail', [c.tail], TAILS); // may be left out
+    if (c.petting !== undefined) { // may be left out
+      list(c.name, 'petting likes', c.petting?.likes, SPOTS);
+      list(c.name, 'petting dislikes', c.petting?.dislikes, SPOTS);
+    }
     for (const k of ['fur', 'patches', 'eyes', 'collar']) {
       if (!/^#[0-9a-f]{6}$/i.test(c[k])) problems.push(`${c.name}: "${k}" should be a colour like "#e8944a".`);
     }

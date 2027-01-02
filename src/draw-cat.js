@@ -12,7 +12,7 @@ const PAD = -5; // height of a paw that stands on the floor
 const STAND = {
   hx: -26, hy: -39, hr: 20, cx: 22, cy: -40, cr: 19, arch: 2, x: 43, y: -73, tilt: 0, turn: 0.3, nod: 0.05,
   ax: 20, ay: PAD, bx: 31, by: PAD, cxx: -36, cy2: PAD, dx: -24, dy: PAD, haunch: 0, tuck: 0,
-  ta: -2.6, tb: 0.2, tw: 0.09, puff: 0, eyes: 1, wide: 0, lid: 0, ears: 0, happy: 0, mouth: 0, gait: 0, gallop: 0, squash: 0,
+  ta: -2.6, tb: 0.2, tw: 0.09, puff: 0, eyes: 1, wide: 0, lid: 0, ears: 0, happy: 0, mouth: 0, gait: 0, gallop: 0, squash: 0, slope: 0, fz: 0, bz: 0,
 };
 const SIT = {
   ...STAND, hx: -10, hy: -25, hr: 26, cx: 4, cy: -51, cr: 18.5, arch: 3, x: 8, y: -88, turn: 0.12,
@@ -21,11 +21,12 @@ const SIT = {
 const LIE = { ...SIT, hx: -19, hy: -23, hr: 23.5, cx: 14, cy: -21, cr: 20, arch: 5, tuck: 1, haunch: 0.8 };
 const POSES = {
   sit: SIT,
-  walk: { ...STAND, gait: 14 },
+  walk: { ...STAND, hy: -43, cy: -44, x: 47, y: -74, ax: 21, bx: 29, cxx: -33, dx: -26, gait: 14 },
   run: { ...STAND, hy: -37, cy: -38, x: 50, y: -64, turn: 0.45, gait: 26, gallop: 1, ears: 0.3, wide: 0.35, ta: -2.9, tb: 0.06 },
   flee: { ...STAND, hy: -42, cy: -41, arch: 7, x: 48, y: -64, turn: 0.45, gait: 27, gallop: 1, ears: 0.9, wide: 1, ta: -2.1, tb: 0.02, puff: 1 },
   sleep: { ...LIE, x: 31, y: -25, tilt: 0.24, turn: 0.1, nod: 0.3, eyes: 0, tw: 0.02 },
   belly: { ...LIE, hy: -21, cy: -20, arch: -2, x: 45, y: -25, tilt: 0.85, turn: -0.1, nod: -0.2, eyes: 0, happy: 1, tuck: 0, haunch: 0, ax: 3, ay: -56, bx: 19, by: -54, cxx: -33, cy2: -52, dx: -16, dy: -57, ta: 3.0, tb: 0.05, tw: 0.08 },
+  rub: { ...LIE, hy: -21, cy: -20, arch: -2, x: 45, y: -25, tilt: 1, turn: 0.1, nod: -0.35, eyes: 0, happy: 1, tuck: 0, haunch: 0, ax: 3, ay: -56, bx: 19, by: -54, cxx: -33, cy2: -52, dx: -16, dy: -57, ta: 3.0, tb: 0.05, tw: 0.16 },
   loaf: { ...LIE, x: 22, y: -55, eyes: 0.75, turn: 0.2, tw: 0.05 },
   eat: { ...STAND, cy: -33, arch: 6, x: 50, y: -33, tilt: 0.22, turn: 0.35, nod: 0.7, eyes: 0, happy: 1 },
   sniff: { ...STAND, cy: -35, arch: 5, x: 56, y: -44, tilt: 0.1, turn: 0.55, nod: 0.45, ta: -2.4 },
@@ -36,6 +37,14 @@ const POSES = {
   scratch: { ...SIT, hx: -14, cx: 2, cy: -49, x: 10, y: -82, tilt: 0.42, turn: -0.2, eyes: 0, happy: 0.8 },
   knead: { ...SIT, cy: -46, x: 14, y: -78, nod: 0.45, tilt: 0.06, eyes: 0, happy: 1, bx: 25, ax: 11 },
   love: { ...SIT, x: 13, y: -86, tilt: 0.16, turn: 0.2, eyes: 0, happy: 1, ta: -2.5, tb: 0.2, tw: 0.13 },
+  nuzzle: { ...SIT, x: 13, y: -94, tilt: 0.12, nod: -0.35, eyes: 0, happy: 1, ta: -2.5, tb: 0.2, tw: 0.13 },
+  chin: { ...SIT, cy: -54, x: 11, y: -95, tilt: -0.22, turn: 0.3, nod: -1.1, eyes: 0, happy: 1 },
+  arch: { ...STAND, hy: -48, cy: -37, arch: 9, x: 42, y: -66, tilt: 0.05, eyes: 0, happy: 1, dy: PAD, ta: -1.75, tb: 0.09, tw: 0.12 },
+  snug: { ...LIE, x: 31, y: -27, tilt: 0.16, turn: 0.1, nod: 0.05, eyes: 0, happy: 1, tw: 0.05 },
+  content: { ...SIT, y: -90, tilt: 0.06, eyes: 0, happy: 0.7 },
+  grumpy: { ...SIT, x: -3, y: -84, tilt: -0.14, turn: -0.25, nod: 0.25, ears: 0.75, lid: 1, eyes: 0.8, tw: 0.3 },
+  swat: { ...SIT, x: 3, y: -86, turn: 0.3, nod: 0.45, ears: 0.7, wide: 0.4 },
+  tailback: { ...SIT, x: -6, y: -84, tilt: -0.1, turn: -1, nod: 0.45, ears: 0.6, wide: 0.5, ta: -2.7, tb: 0.05, tw: 0.4 },
   scared: { ...SIT, hy: -23, cy: -39, x: 7, y: -65, nod: 0.1, ears: 1, wide: 1, puff: 0.5 },
   smug: { ...SIT, y: -90, tilt: -0.07, turn: 0.25, nod: -0.25, eyes: 0.55, lid: 0.8, happy: 0.35 },
   ask: { ...SIT, y: -89, nod: -0.25, wide: 0.8, tw: 0.12 },
@@ -44,6 +53,23 @@ const POSES = {
   launch: { ...STAND, hx: -29, hy: -40, cx: 26, cy: -43, arch: -3, x: 52, y: -70, turn: 0.5, nod: -0.25, ax: 53, ay: -45, bx: 62, by: -38, cxx: -62, cy2: -19, dx: -55, dy: -12, wide: 0.5, ears: 0.25, ta: 3.05, tb: 0.02 },
   leap: { ...STAND, hx: -22, hy: -44, cx: 21, cy: -46, arch: 7, x: 45, y: -76, turn: 0.45, ax: 34, ay: -27, bx: 44, by: -23, cxx: -20, cy2: -19, dx: -10, dy: -16, wide: 0.5, ta: -2.9, tb: 0.1 },
   land: { ...STAND, hx: -26, hy: -48, cx: 21, cy: -39, arch: 3, x: 45, y: -65, turn: 0.45, nod: 0.45, ax: 38, ay: -9, bx: 48, by: -6, cxx: -38, cy2: -28, dx: -28, dy: -24, wide: 0.6, ta: -2.2, tb: 0.05 },
+};
+
+// Walking towards the player and away. Here x runs across the cat instead of along it, and
+// fz and bz say how much nearer the front and back paws are.
+const FRONT = { hx: 0, hy: -43, hr: 21, cx: 0, cy: -36, cr: 19, arch: 0, x: 0, y: -70, tilt: 0, turn: 0, slope: 0, ax: 10, bx: -10, cxx: 14, dx: -14, fz: 6, bz: -7, ta: -0.4, tb: -0.13 };
+const BACK = { ...FRONT, hy: -39, hr: 22.5, cy: -50, cr: 18, y: -82, ax: 9, bx: -9, cxx: 12, dx: -12, fz: -8, bz: 5, ta: -1.5, tb: 0.03 };
+
+// Small things a cat does now and then while it sits, lies down or strolls.
+const FIDGETS = {
+  glance: { on: 'sit loaf', do: (t, e) => { t.turn = mix(t.turn, -1.25, e); t.x -= 4 * e; } }, // over its shoulder
+  tilt: { on: 'sit loaf', do: (t, e) => { t.tilt += 0.34 * e; t.wide += 0.4 * e; } },
+  up: { on: 'sit loaf walk', do: (t, e) => { t.nod -= 0.75 * e; t.y -= 3 * e; } },
+  sniff: { on: 'sit loaf walk', do: (t, e, now) => { t.nod += (-0.45 + Math.sin(now * 14) * 0.12) * e; t.x += 4 * e; t.y += Math.sin(now * 14) * 1.2 * e; } }, // smells the air
+  shake: { on: 'sit walk', do: (t, e, now) => { t.turn = mix(t.turn, Math.sin(now * 24) * 0.8, e); t.tilt += Math.sin(now * 24) * 0.13 * e; t.ears += 0.35 * e; t.eyes *= 1 - e; } },
+  ripple: { on: 'sit walk loaf', do: (t, e, now) => { t.arch += (2 + Math.sin(now * 19) * 3.4) * e; t.hx += Math.sin(now * 19) * 1.8 * e; } }, // its back twitches
+  hunch: { on: 'sit loaf', do: (t, e) => { t.arch += 9 * e; t.cy -= 3 * e; t.y += 5 * e; t.eyes *= 1 - e; t.happy = Math.max(t.happy, e); } }, // stretches its back
+  low: { on: 'walk', do: (t, e, now) => { t.y += (17 + Math.sin(now * 9) * 1.5) * e; t.x += 5 * e; t.nod += 0.4 * e; } }, // smells the floor
 };
 
 // Paint texture that is laid over every coat.
@@ -83,6 +109,8 @@ const BUILDS = {
   sleek: { fat: 0.9, head: 0.97, leg: 0.88, tail: 4.8 },
 };
 const JOINTS = 8; // in the tail
+const FREE_TAIL = (pose) => !['launch', 'leap', 'land', 'crouch', 'flee', 'belly', 'rub'].includes(pose); // the tail is not busy balancing
+const nearest = (a, goal) => a + Math.round((goal - a) / TAU) * TAU; // turns the short way round
 const smooth = (k) => k * k * (3 - 2 * k);
 
 // A soft tube through some joints. Each joint is [x, y, radius].
@@ -118,7 +146,9 @@ function joint(x0, y0, x1, y1, upper, lower, side) {
 }
 
 const STILL = { x: 0, y: 0, vx: 0, vy: 0, face: 1, ground: { x: 0, y: 0, id: 0 }, air: false, pitch: 0, squash: 0 };
-const WALK_BEAT = [0.75, 0.25, 0.5, 0]; // far front, near front, far back, near back
+// Far front, near front, far back, near back. A walking cat moves a back paw, then the front
+// paw on the same side, then the other two.
+const WALK_BEAT = [0.25, 0.75, 0.5, 0];
 const RUN_BEAT = [0.62, 0.5, 0.12, 0];
 
 export class CatFigure {
@@ -127,7 +157,7 @@ export class CatFigure {
     this.build = BUILDS[def.build] ?? BUILDS.scruffy;
     this.p = { ...SIT };
     this.step = 0;
-    this.feet = Array.from({ length: 4 }, () => ({ x: 0, y: 0, lift: 0, swing: null, free: true, lx: 0, ly: PAD }));
+    this.feet = Array.from({ length: 4 }, () => ({ x: 0, y: 0, lift: 0, swing: null, free: true, lx: 0, ly: PAD, bend: 0 }));
     this.ground = 0;
     this.pitch = 0;
     this.offset = offset * 3.7; // so cats do not blink together
@@ -139,6 +169,34 @@ export class CatFigure {
     this.tailAngles = Array.from({ length: JOINTS }, (_, i) => SIT.ta + SIT.tb * i);
     this.look = { x: 0, y: 0 };
     this.lean = 0;
+    this.signal = 'loose';
+    this.view = 'side';
+    this.turning = 0;
+  }
+
+  // Chooses between the side, front and back view. Returns true at the moment it changes.
+  turnTo(vx, vy, walking, dt) {
+    const real = Math.hypot(vx, vy * 2);
+    const depth = walking && real > 16 ? (vy * 2) / real : 0;
+    const enough = this.view === 'side' ? 0.78 : 0.6; // so it does not flicker between two views
+    const want = depth > enough ? 'front' : depth < -enough ? 'back' : 'side';
+    this.turning = want === this.view ? Math.max(0, this.turning - dt / 0.12) : this.turning + dt / 0.09;
+    if (this.turning < 1) return false;
+    this.turning = 1;
+    this.view = want;
+    this.swapped = true;
+    return true;
+  }
+
+  // A small movement now and then, different for every cat, and never two at once.
+  fidget(pose, target, now) {
+    const slot = Math.floor(now / 4.3), k = (now / 4.3 - slot) * 4.3;
+    const length = 1.9;
+    if (k > length) return;
+    const dice = Math.abs(Math.sin(slot * 127.1 + this.offset * 311.7) * 43758.5) % 1;
+    const choices = Object.values(FIDGETS).filter((f) => f.on.split(' ').includes(pose));
+    const chosen = choices[Math.floor(dice * (choices.length + 1.5))]; // sometimes nothing
+    if (chosen) chosen.do(target, smooth(Math.min(1, k / 0.3, (length - k) / 0.45)), now);
   }
 
   // Moves the skeleton towards a pose, then adds small habits.
@@ -149,7 +207,29 @@ export class CatFigure {
     const now = t + this.offset;
     const wave = (f, a = 1) => Math.sin(now * f) * a;
     const every = (gap, length, shift = 0) => { const k = ((now + shift) % gap) / length; return k < 1 ? Math.sin(k * Math.PI) : 0; };
-    const asleep = pose === 'sleep' || pose === 'belly';
+    if (target.gait) { // the body points where the cat is going: towards the player, away, or in between
+      const depth = speed > 16 ? (m.vy * 2) / Math.hypot(m.vx, m.vy * 2) : 0;
+      const short = Math.max(0.62, Math.sqrt(1 - depth * depth)); // seen partly from the front, it looks shorter
+      target.slope = (depth * 0.36) / short;
+      for (const k of ['hx', 'cx', 'ax', 'bx', 'cxx', 'dx']) target[k] *= short;
+      const apart = depth * (depth > 0 ? 8 : 4); // left and right paws no longer hide behind each other
+      target.ax += apart; target.cxx += apart; target.bx -= apart; target.dx -= apart;
+      target.x = mix(target.x * short, target.x, 0.3);
+      target.hy += target.hx * target.slope; target.cy += target.cx * target.slope; target.y += target.cx * target.slope;
+      target.turn = mix(target.turn, 0, Math.abs(depth) * 0.7);
+    }
+    if (this.view !== 'side') {
+      const { turn } = target;
+      Object.assign(target, this.view === 'front' ? FRONT : BACK, { turn: turn * 0.3 });
+      if (target.gallop) { target.y += 5; target.fz *= 1.4; target.bz *= 1.4; }
+    }
+    this.fidget(pose, target, now);
+    if (this.swapped) { // a new view starts in its own shape
+      this.swapped = false;
+      Object.assign(this.p, target);
+      [target.ax, target.bx, target.cxx, target.dx].forEach((x, i) => Object.assign(this.feet[i], { free: true, swing: null, lift: 0, lx: x, ly: PAD }));
+    }
+    const asleep = pose === 'sleep' || pose === 'belly' || pose === 'rub';
     this.breath = wave(asleep ? 1.7 : 2.4, asleep ? 1.5 : 0.6);
     this.beans = 0;
 
@@ -160,8 +240,9 @@ export class CatFigure {
       target.mouth = every(23, 1.6); // a yawn
       if (target.mouth > 0.25) { target.eyes = 0; target.nod = -0.5; }
       if (pose === 'sit' && now % 19 < 2.4) Object.assign(target, POSES.scratch);
+
     }
-    if (target.tilt === POSES.scratch.tilt) { // the back paw reaches the ear
+    if (pose === 'sit' && now % 19 < 2.4) { // the back paw reaches the ear
       const s = Math.sin(now * 30);
       Object.assign(target, { haunch: 0, dx: -5 + s * 3, dy: -69 + s * 5, x: target.x + s * 1.2, ears: 0.25 });
     }
@@ -177,6 +258,16 @@ export class CatFigure {
     if (pose === 'wiggle') { target.hx += wave(17, 3.4); target.hy += wave(17, 1.6); }
     if (pose === 'knead') { const s = wave(4.2); target.by = PAD - Math.max(0, s) * 13; target.ay = PAD - Math.max(0, -s) * 13; target.cx += s * 2.4; target.tilt += s * 0.06; target.x += s * 2; }
     if (pose === 'belly') { target.bx += wave(1.3, 3); target.by += every(6, 0.5) * -6; target.dx += every(7.3, 0.4) * 5; this.beans = 1; }
+    if (pose === 'rub') { // it wriggles, and its paws knead the air
+      const s = wave(6);
+      target.by += s * 6; target.ay -= s * 6; target.dy -= s * 4; target.cy2 += s * 4;
+      target.hx += wave(3, 2.5); target.x += wave(3, 2); target.tilt += wave(3, 0.1); this.beans = 1;
+    }
+    if (pose === 'nuzzle') { target.y += wave(5, 3.5); target.turn += wave(2.5, 0.35); target.x += wave(2.5, 4); }
+    if (pose === 'chin') { target.tilt += wave(3, 0.06); target.dx += 0; }
+    if (pose === 'arch') { target.hy += wave(4, 2.5); target.arch += wave(4, 2); target.dy = PAD; }
+    if (pose === 'swat') { const s = Math.max(0, Math.sin(now * 9)); target.bx = 28 + s * 22; target.by = -34 - s * 8; this.beans = s; }
+    if (pose === 'grumpy' && this.shake) { const s = wave(26, 3.5); target.bx = 29 + s; target.by = -30 + s; }
     if (pose === 'scared') { target.x += wave(48, 1.1); target.hx += wave(44, 0.7); }
     if (pose === 'love') { target.tilt += wave(3.4, 0.14); target.x += wave(3.4, 4); target.turn += wave(3.4, 0.25); }
     if (pose === 'ask') {
@@ -187,8 +278,11 @@ export class CatFigure {
     }
     if (this.hang) { target.ta = 2.3; target.tb = -0.1; target.tw = 0.1; }
 
+    this.holdTail(target, pose);
+    this.p.ta = nearest(this.p.ta, target.ta);
+
     // Curious cats follow things with their eyes, and with their head when they are free to.
-    const free = !asleep && target.eyes > 0.4 && !['eat', 'groom'].includes(pose);
+    const free = !asleep && target.eyes > 0.4 && !['eat', 'groom', 'grumpy', 'swat', 'tailback'].includes(pose);
     const glance = free && look ? look : { x: 0, y: 0 };
     const quick = 1 - Math.exp(-dt * 9);
     this.look.x += (glance.x - this.look.x) * quick;
@@ -200,7 +294,7 @@ export class CatFigure {
       target.x += look.x * 3;
     }
 
-    const ease = 1 - Math.exp(-dt * (['launch', 'leap', 'land', 'crouch', 'flee', 'paw', 'bat', 'wiggle'].includes(pose) ? 22 : asleep ? 5 : 12));
+    const ease = 1 - Math.exp(-dt * (['launch', 'leap', 'land', 'crouch', 'flee', 'swat', 'grumpy', 'tailback', 'paw', 'bat', 'wiggle'].includes(pose) ? 22 : asleep ? 5 : 12));
     for (const k in this.p) this.p[k] = mix(this.p[k], target[k], ease);
 
     this.pitch = mix(this.pitch, m.pitch, 1 - Math.exp(-dt * 20));
@@ -210,19 +304,22 @@ export class CatFigure {
     const beat = this.step * TAU;
     const moving = m.air ? 0 : Math.min(1, gait / 14, speed / 60);
     this.bob = { // the body answers the legs
-      hip: Math.sin(beat * (gallop > 0.5 ? 1 : 2)) * mix(1.4, 4.5, gallop) * moving,
+      hip: Math.sin(beat * (gallop > 0.5 ? 1 : 2)) * mix(1.7, 4.5, gallop) * moving,
       chest: Math.sin(beat * (gallop > 0.5 ? 1 : 2) + mix(1.5, 2.6, gallop)) * mix(1.4, 4.5, gallop) * moving,
-      arch: Math.cos(beat) * 6 * gallop * moving,
-      head: Math.sin(beat * (gallop > 0.5 ? 1 : 2) + 0.8) * mix(1.6, 2.5, gallop) * moving,
+      arch: Math.cos(beat) * mix(1.6, 6, gallop) * moving, // the back gives a little with every step
+      sway: Math.sin(beat) * 2.4 * moving,
+      head: Math.sin(beat * (gallop > 0.5 ? 1 : 2) + 0.8) * mix(0.9, 2.5, gallop) * moving,
     };
 
     // The tail follows through: each joint is a little slower than the one before.
-    const swing = ['paw', 'wiggle', 'bat'].includes(pose) ? 6 : pose === 'flee' ? 20 : asleep ? 0.9 : 2.1;
+    const swing = ['paw', 'wiggle', 'bat', 'grumpy', 'swat', 'tailback'].includes(pose) ? 7 : pose === 'flee' ? 20 : asleep ? 0.9 : 2.1;
     this.lean = mix(this.lean, Math.min(1, speed / 350), quick);
     for (let i = 0; i < JOINTS; i++) {
       const bend = this.p.ta + this.p.tb * i;
-      const goal = (this.p.tb < -0.4 ? Math.max(-0.05, bend) : bend) + // a tail around the paws ends flat on the floor
+      let goal = (this.p.tb < -0.4 ? Math.max(-0.05, bend) : bend) + // a tail around the paws ends flat on the floor
         Math.sin(now * swing - i * 0.65) * this.p.tw * (1 + i * 0.35) + this.lean * 0.05 * i;
+      goal += this.tailMood(i / (JOINTS - 1), pose, now, every);
+      this.tailAngles[i] = nearest(this.tailAngles[i], goal);
       this.tailAngles[i] += (goal - this.tailAngles[i]) * (1 - Math.exp(-dt * (15 - i * 1.3)));
     }
 
@@ -230,6 +327,79 @@ export class CatFigure {
     this.earL = every(5.3, 0.3) * 0.5 + every(11, 1.2, 4) * 0.3; // each ear has a mind of its own
     this.earR = every(7.9, 0.3) * 0.5 + every(13, 1.4, 2) * 0.35;
     this.boil = Math.floor(t * 5); // the pencil line is redrawn a few times a second
+  }
+
+  // How the tail is held for each signal (see src/sim/tail.js). Angles: -1.57 is up, -3.14 is
+  // straight back, and past that is down.
+  holdTail(target, pose) {
+    if (!FREE_TAIL(pose) || this.hang || this.signal === 'loose' || this.signal === 'puffed') return;
+    const hold = (ta, tb) => { target.ta = ta; target.tb = tb; target.tw = 0.04; };
+    const raised = ['up', 'hook', 'quiver'].includes(this.signal);
+    const sits = target.haunch > 0.5;
+    if (this.signal === 'low' || this.signal === 'tucked') target.ears = Math.max(target.ears, 0.5);
+    if (this.view !== 'side') {
+      if (raised) hold(this.view === 'front' ? -0.3 : -1.5, this.view === 'front' ? -0.17 : 0);
+      if (this.signal === 'low' || this.signal === 'tucked') hold(this.view === 'front' ? 0.7 : 1.3, 0.04);
+    } else if (raised) hold(sits ? -2.35 : -1.95, sits ? 0.12 : 0.05);
+    else if (this.signal === 'lash') hold(sits ? -3.05 : -2.75, 0.03);
+    else if (sits) hold(SIT.ta, SIT.tb); // close around its paws
+    else if (this.signal === 'low') hold(-3.6, 0.05);
+    else if (this.signal === 'tucked') hold(-4.1, -0.26);
+    else target.tw = 0.04;
+  }
+
+  // How the tail moves. `u` runs from 0 at the body to 1 at the tip.
+  tailMood(u, pose, now, every) {
+    if (!FREE_TAIL(pose)) return 0;
+    const style = this.def.tail; // the accent of this cat; what the tail means stays the same
+    const lively = style === 'flicky' ? 1.25 : style === 'proud' ? 1 : 0.8;
+    const wrapped = this.p.tb < -0.3;
+    switch (this.signal) {
+      case 'up': return 0;
+      case 'hook': return Math.max(0, u - 0.5) * (this.view === 'side' ? 3.6 : 1.8);
+      case 'quiver': return Math.sin(now * 38 - u * 2) * 0.13 * u;
+      case 'low': case 'tucked': return 0;
+      case 'lash': { const s = Math.sin(now * 10 * lively - u * 1.8); return (this.view === 'side' ? Math.max(-0.25, s) : s) * 0.6 * (0.25 + u); }
+      case 'swish': { const s = Math.sin(now * 4.6 * lively - u * 1.6); return wrapped ? -(0.5 + 0.5 * s) * u * 0.95 : s * 0.42 * (0.2 + u); }
+      case 'twitch': return -(every(1.7, 0.26) + every(1.7, 0.22, 1.3)) * u ** 3 * 1.7 * lively;
+    }
+    const resting = ['sit', 'loaf', 'sleep', 'snug', 'smug', 'content'].includes(pose);
+    if (style === 'proud') { // carried high
+      if (pose === 'walk') return this.view === 'side' ? 0.2 - u * 0.25 : 0;
+      return resting ? -every(8.3, 3.2) * u * u * 1.5 : 0;
+    }
+    if (style === 'flicky') { // the tip is never quite still
+      return -every(4.7, 0.24) * u ** 3 * (pose === 'sleep' ? 0.6 : 1.3) + (pose === 'walk' ? Math.sin(now * 5 - u * 4) * 0.1 * u : 0);
+    }
+    if (pose === 'walk') return (this.view === 'side' ? -0.2 : 0) + Math.sin(now * 2.6 - u * 3) * 0.2 * u; // sweepy: slow and heavy
+    return resting ? -every(7.2, 1.7) * u * (pose === 'sleep' ? 0.3 : 0.6) : 0;
+  }
+
+  // Which part of the cat is at this place? Uses the pose it is really in, so a belly is only
+  // easy to reach when the cat shows it. Returns null outside the cat.
+  spotAt(x, y, margin = 0) {
+    const { p, build } = this;
+    const far = (px, py) => Math.hypot(x - px, y - py);
+    const hx = x - p.x, hy = y - p.y;
+    const a = hx * Math.cos(p.tilt) + hy * Math.sin(p.tilt), b = hy * Math.cos(p.tilt) - hx * Math.sin(p.tilt); // as the head sees it
+    if ((a / (41 * build.head + margin)) ** 2 + (b / (31 * build.head + margin)) ** 2 < 1 || (Math.abs(a) < 34 && b < 0 && b > -56 - margin)) return b > 13 && this.view !== 'back' ? 'chin' : 'head';
+    const flipped = p.ay < -40 && p.dy < -40;
+    const paws = p.tuck > 0.5 ? [[p.cx + 6, -5], [p.cx + 17, -5]] : this.feet.filter((_, i) => i < 2 || p.haunch < 0.5).map((f) => [f.lx + 3, f.ly]);
+    if (p.haunch > 0.5) paws.push([p.hx + 27, -5]);
+    if (paws.some(([px, py]) => far(px, py) < (flipped ? 10 : 13) + margin)) return 'paws';
+    const wrapped = p.haunch > 0.5 && !this.hang && p.tb < -0.3;
+    const body = () => {
+      const k = Math.max(0, Math.min(1, ((x - p.hx) * (p.cx - p.hx) + (y - p.hy) * (p.cy - p.hy)) / ((p.cx - p.hx) ** 2 + (p.cy - p.hy) ** 2)));
+      const px = mix(p.hx, p.cx, k), py = mix(p.hy, p.cy, k), size = mix(p.hr, p.cr, k) * build.fat + 4;
+      if (far(px, py) > size + margin) return null;
+      if (flipped) return 'belly';
+      if (this.view !== 'side') return this.view === 'front' && y > p.cy ? 'belly' : 'back';
+      // The underside when it stands, the front when it sits.
+      const under = ((x - px) * -(p.cy - p.hy) + (y - py) * (p.cx - p.hx)) / Math.hypot(p.cx - p.hx, p.cy - p.hy);
+      return under > size * 0.3 ? 'belly' : 'back';
+    };
+    const tail = !this.boxed && this.tailJoints?.slice(2).some(([px, py]) => far(px, py) < 13 + margin) ? 'tail' : null;
+    return wrapped ? tail ?? body() : body() ?? tail;
   }
 
   // A loose pencil line: one firm stroke and one faint stroke that wanders.
@@ -256,8 +426,10 @@ export class CatFigure {
     const run = p.gallop > 0.5;
     const planted = run ? 0.42 : 0.62; // the part of a stride that a paw is down
     const walking = !m.air && speed > 16;
-    const reach = run ? 27 : Math.max(9, Math.min(15, speed * 0.12));
-    const stride = walking ? Math.max(0.26, Math.min(0.85, (2 * reach) / (speed * planted))) : 0.4; // seconds
+    const real = Math.hypot(m.vx, m.vy * 2); // speed over the floor, which is seen at an angle
+    const straight = speed > 1 ? Math.abs(m.vx) / real : 1;
+    const reach = (run ? 27 : Math.max(9, Math.min(22, real * 0.22))) * mix(0.72, 1, straight);
+    const stride = walking ? Math.max(0.26, Math.min(0.85, (2 * reach) / (real * planted))) : 0.4; // seconds
     if (walking) this.step = (this.step + dt / stride) % 1;
     const same = m.ground.id === this.ground;
     this.ground = m.ground.id;
@@ -268,8 +440,9 @@ export class CatFigure {
     this.feet.forEach((foot, i) => {
       const [rx, ry] = rests[i];
       if (m.air || ry < PAD - 6) { Object.assign(foot, { free: true, swing: null, lift: 0, lx: rx, ly: ry }); return; }
-      const home = { x: inRoom(rx), y: y0 + ry - PAD };
+      const home = { x: inRoom(rx), y: y0 + ry - PAD + rx * p.slope + (i < 2 ? p.fz : p.bz) };
       if (foot.free || !same) Object.assign(foot, { free: false, swing: null, lift: 0, x: same ? inRoom(foot.lx) : home.x, y: home.y });
+      let bend = i < 2 ? 0 : 0.68; // how the wrist or the ankle leans; see frontLeg and backLeg
       const away = Math.hypot(home.x - foot.x, home.y - foot.y);
 
       if (walking) {
@@ -281,8 +454,14 @@ export class CatFigure {
           const ahead = (1 - s) * (1 - planted) * stride + (planted * stride) / 2; // where the body will be by then
           foot.x = mix(foot.swing.x, home.x + m.vx * ahead, part);
           foot.y = mix(foot.swing.y, home.y + m.vy * ahead, part);
-          foot.lift = Math.sin(part * Math.PI) * (run ? 15 : 9);
-        } else { foot.swing = null; foot.lift = 0; }
+          foot.lift = Math.sin(part ** 0.75 * Math.PI) * (run ? 15 : i < 2 ? 12 : 9); // up quickly, down gently
+          // The paw hangs behind as the leg is picked up, then flicks forward to land.
+          bend = i < 2 ? mix(1.3, -0.2, smooth(Math.max(0, (s - 0.25) / 0.75))) : mix(-0.5, 0.85, smooth(s));
+        } else {
+          const late = (k / planted) ** 2;
+          bend = i < 2 ? mix(-0.15, 0.5, late) : mix(0.75, 0, late); // it rolls off its toes
+          foot.swing = null; foot.lift = 0;
+        }
       } else { // standing: shuffle into place, a paw or two at a time
         if (!foot.swing && away > 3.5 && this.feet.filter((o) => o.swing).length < 2) foot.swing = { x: foot.x, y: foot.y, t: 0 };
         if (foot.swing) {
@@ -295,13 +474,20 @@ export class CatFigure {
           if (foot.swing.t >= 1) { foot.swing = null; foot.lift = 0; }
         }
       }
+      foot.bend = mix(foot.bend, bend, 1 - Math.exp(-dt * 28));
       foot.lx = (foot.x - (m.x - m.ground.x)) / m.face;
       foot.ly = PAD + foot.y - y0 - foot.lift;
     });
   }
 
-  paw(g, x, y, color, raised) {
+  paw(g, x, y, color, raised, tip = 0) {
     const s = this.build.leg;
+    if (tip > 0.02) { // toes down
+      g.save(); g.translate(x, y); g.rotate(tip);
+      this.paw(g, 0, 0, color, raised);
+      g.restore();
+      return;
+    }
     const foot = new Path2D();
     foot.ellipse(x + (raised ? 0 : 3.5), y, (raised ? 8.4 : 9.6) * s, (raised ? 8.2 : 6) * s, 0, 0, TAU);
     this.paint(g, foot, color, 1.9);
@@ -319,19 +505,29 @@ export class CatFigure {
   frontLeg(g, index, near) {
     const { p, bob, build } = this;
     const s = build.leg;
-    const { lx: x, ly: y, free } = this.feet[index];
-    const sx = p.cx + (near ? 5 : -1), sy = p.cy + bob.chest + 6;
+    const { lx: x, ly: y, free, bend } = this.feet[index];
+    const walk = free ? 0 : Math.min(1, p.gait / 14);
+    const rest = near ? p.bx : p.ax;
+    const sx = p.cx + (near ? 5 : -1) + Math.max(-8, Math.min(8, (x - rest) * 0.25)) * walk; // the shoulder glides along
+    const sy = p.cy + bob.chest + 6;
     const raised = free && y < PAD - 14;
     let [ex, ey] = joint(sx, sy, x, y, 21, 21, raised ? -1 : 1); // the elbow bends back
-    ey = Math.min(ey, -7);
-    this.paint(g, tube([[sx, sy, 9.5 * s], [ex, ey, 7.2 * s], [x, y - 1, 6 * s]]), near ? this.def.fur : this.far, 1.9);
-    this.paw(g, x, y, this.sock, raised);
+    ey = Math.min(ey, Math.max(-7, y - 2));
+    let [wx, wy] = [mix(ex, x, 0.6), mix(ey, y - 1, 0.6)];
+    if (walk > 0) { // a straighter leg with a wrist that folds
+      const tx = x + Math.sin(bend) * 10, ty = y - Math.cos(bend) * 10;
+      const long = Math.max(15, Math.hypot(tx - sx, ty - sy) / 2 + 0.4);
+      const [nx, ny] = joint(sx, sy, tx, ty, long, long, 1);
+      ex = mix(ex, nx, walk); ey = mix(ey, ny, walk); wx = mix(wx, tx, walk); wy = mix(wy, ty, walk);
+    }
+    this.paint(g, tube([[sx, sy, 9.5 * s], [ex, ey, 7.4 * s], [wx, wy, 6 * s], [x, y - 1, 5.8 * s]]), near ? this.def.fur : this.far, 1.9);
+    this.paw(g, x, y, this.sock, raised, Math.max(0, bend - 0.3) * 0.7 * walk);
   }
 
   backLeg(g, index, near) {
     const { p, bob, build } = this;
     const s = build.leg;
-    const { lx: x, ly: y, free } = this.feet[index];
+    const { lx: x, ly: y, free, bend } = this.feet[index];
     const color = near ? this.def.fur : this.far;
     if (p.haunch > 0.5) { // folded: a round thigh with the long foot in front of it
       if (near || p.tuck < 0.5) this.paint(g, tube([[p.hx + 4, -6, 6 * s], [p.hx + 26, -5, 5.6 * s]]), this.sock, 1.9);
@@ -340,15 +536,16 @@ export class CatFigure {
     }
     const sx = p.hx + (near ? 1 : -4), sy = p.hy + bob.hip + 3;
     const up = free && y < PAD - 25;
-    const hx = up ? x - 2 : x - 9, hy = up ? y + 13 : y - 11; // the ankle, which on a cat sits high
+    const hx = up ? x - 2 : x - Math.sin(bend) * 14.2, hy = up ? y + 13 : y - Math.cos(bend) * 14.2; // the ankle, which on a cat sits high
     const [kx, ky] = joint(sx, sy, hx, hy, 19, 17, -1); // the knee bends forward
     this.paint(g, tube([[sx, sy, 13.5 * s], [kx, ky, 9.5 * s], [hx, hy, 5.4 * s], [x, y - 1, 5.6 * s]]), color, 1.9);
-    this.paw(g, x, y, this.sock, up);
+    this.paw(g, x, y, this.sock, up, up || free ? 0 : Math.max(0, 0.3 - bend) * 0.6);
   }
 
   tail(g) {
     const { p, build, def, bob } = this;
     let x = p.hx - p.hr * 0.7, y = p.hy + bob.hip - 2 + p.haunch * 12;
+    if (this.view !== 'side') { x = bob.sway; y = p.hy + bob.hip - 6; }
     const length = 9.4;
     const joints = [[x, y, build.tail]];
     this.tailAngles.forEach((a, i) => {
@@ -360,6 +557,7 @@ export class CatFigure {
       const fluff = 1 + p.puff * 1.5 * Math.sin(((i + 1) / JOINTS) * 2.4) + (def.build === 'scruffy' ? 0.15 * i * 0.4 : 0);
       joints.push([x, y, build.tail * fluff * (i === JOINTS - 1 ? 0.86 : 1)]);
     });
+    this.tailJoints = joints;
     this.paint(g, tube(joints), this.tailColor, 2);
     if (def.pattern === 'stripes') {
       g.strokeStyle = this.dark; g.globalAlpha = 0.5; g.lineCap = 'round'; g.lineWidth = 3.4; g.beginPath();
@@ -407,6 +605,59 @@ export class CatFigure {
     }
   }
 
+  // One leg seen from the front or from behind.
+  frontalLeg(g, index, color, top, width) {
+    const s = this.build.leg;
+    const { lx: x, ly: y, lift } = this.feet[index];
+    const side = index % 2 ? -1 : 1; // b and d are on the left
+    const sx = side * width + this.bob.sway;
+    const out = side * lift * 0.22; // a lifted leg bends outwards a little
+    this.paint(g, tube([[sx, top, 9 * s], [mix(sx, x, 0.55) + out, mix(top, y, 0.55), 7.4 * s], [x, y - 1, 6.4 * s]]), color, 1.9);
+    const foot = new Path2D();
+    foot.ellipse(x, y, 8.8 * s, (6.2 + lift * 0.12) * s, 0, 0, TAU);
+    this.paint(g, foot, this.sock, 1.9);
+    if (this.view === 'back') return;
+    g.strokeStyle = INK; g.lineWidth = 1.2; g.globalAlpha = 0.65; g.beginPath();
+    for (const dx of [-2.8, 2.8]) { g.moveTo(x + dx * s, y + 0.5); g.lineTo(x + dx * s, y + 4.8 * s); }
+    g.stroke(); g.globalAlpha = 1;
+  }
+
+  frontalBody(g) {
+    const { p, def, build, bob } = this;
+    const front = this.view === 'front';
+    const hr = p.hr * build.fat + this.breath, cr = p.cr * mix(1, build.fat, 0.6);
+    const hx = bob.sway, cx = -bob.sway * 0.6, hy = p.hy + bob.hip, cy = p.cy + bob.chest; // hips and shoulders roll against each other
+    const b = tube(front ? [[hx, hy, hr], [cx, cy, cr]] : [[cx, cy, cr], [hx, hy, hr]]);
+    this.paint(g, b, def.fur, 2.2);
+    g.save(); g.clip(b);
+    const spot = (x, y, rx, ry, color, a = 1) => { g.globalAlpha = a; g.fillStyle = color; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, TAU); g.fill(); g.globalAlpha = 1; };
+    if (def.pattern === 'patches') { spot(hx - 15, hy - 8, 15, 14, def.patches); if (!front) spot(hx + 13, hy + 12, 11, 9, def.patches); }
+    if (def.pattern === 'stripes') for (let i = 0; i < 4; i++) for (const s of front ? [-1, 1] : [0]) spot(hx + s * 21, hy - 17 + i * 9, front ? 9 : 13 - i, 2.3, def.patches);
+    if (front) spot(cx, cy + 5, cr * 0.62, cr * 0.95, this.light, def.pattern === 'socks' ? 1 : 0.8);
+    const low = g.createLinearGradient(0, hy - hr, 0, hy + hr);
+    low.addColorStop(0.45, '#4b283000'); low.addColorStop(1, '#4b283048');
+    g.fillStyle = low; g.fillRect(-60, -120, 120, 120);
+    g.restore();
+  }
+
+  drawFrontal(g) {
+    const { p, def, bob } = this;
+    if (this.view === 'front') {
+      this.tail(g);
+      for (const i of [2, 3]) this.frontalLeg(g, i, this.far, p.hy + bob.hip + 8, 12);
+      this.frontalBody(g);
+      for (const i of [0, 1]) this.frontalLeg(g, i, def.fur, p.cy + bob.chest + 9, 9.5);
+      this.collar(g);
+      this.head(g);
+    } else {
+      for (const i of [0, 1]) this.frontalLeg(g, i, this.far, p.cy + bob.chest + 14, 8.5);
+      this.head(g);
+      for (const i of [2, 3]) this.frontalLeg(g, i, def.fur, p.hy + bob.hip + 9, 11.5);
+      this.frontalBody(g);
+      this.tail(g);
+    }
+  }
+
   ear(g, side) {
     const { p, def } = this;
     const twitch = side < 0 ? this.earL : this.earR;
@@ -417,6 +668,7 @@ export class CatFigure {
     g.scale(1 - Math.max(0, p.turn * side) * 0.18, 1 - p.ears * 0.18);
     const outer = new Path2D('M-15 8Q-13 -14 -3 -27Q0 -31 3 -27Q13 -14 15 8Q0 14 -15 8Z');
     this.paint(g, outer, side < 0 && def.pattern === 'patches' ? def.patches : def.fur);
+    if (this.view === 'back') { g.restore(); return; }
     this.paint(g, new Path2D('M-8 5Q-7 -10 -1 -19Q0 -21 1 -19Q7 -10 8 5Q0 9 -8 5Z'), '#eaa8a2', 0);
     g.strokeStyle = this.light; g.lineCap = 'round'; g.lineWidth = 1.7; g.beginPath(); // fluff in the ear
     g.moveTo(-side * 6, 5); g.quadraticCurveTo(-side * 5, -3, -side * 1, -7); g.moveTo(-side * 2, 6); g.quadraticCurveTo(-side * 1, 0, side * 2, -3); g.stroke();
@@ -445,6 +697,11 @@ export class CatFigure {
       for (const dx of [-10, 0, 10]) { g.moveTo(dx * 1.2 + fx * 0.6, -33); g.lineTo(dx + fx * 0.8, (dx ? -18 : -15) + fy * 0.5); }
       for (const s of [-1, 1]) for (const dy of [2, 10]) { g.moveTo(s * 42, dy); g.lineTo(s * 31 + fx * 0.4, dy + 1); }
       g.stroke();
+    }
+    if (this.view === 'back') { // only fur to see
+      g.fillStyle = coatPattern(g); g.fill(face);
+      g.restore(); g.restore();
+      return;
     }
     g.fillStyle = this.light;
     if (def.pattern === 'socks') { g.beginPath(); g.moveTo(fx * 0.7, -27 + fy); g.quadraticCurveTo(7 + fx, -4, 12 + fx, 12 + fy); g.lineTo(-12 + fx, 12 + fy); g.quadraticCurveTo(-7 + fx, -4, fx * 0.7, -27 + fy); g.fill(); }
@@ -506,7 +763,7 @@ export class CatFigure {
 
   // Cat eyes shine in the dark. Called after the light has been painted.
   shine(g, strength) {
-    if (!this.headAt || this.p.eyes * this.blink < 0.3) return;
+    if (!this.headAt || this.view === 'back' || this.p.eyes * this.blink < 0.3) return;
     g.save();
     g.setTransform(this.headAt);
     g.globalCompositeOperation = 'lighter';
@@ -535,10 +792,17 @@ export class CatFigure {
 
   draw(g) {
     const { p } = this;
-    const wrapped = p.haunch > 0.5 && !this.hang && p.ta > 0; // the tail lies around the paws
+    const wrapped = p.haunch > 0.5 && !this.hang && p.tb < -0.3; // the tail lies around the paws
     g.save();
     if (Math.abs(this.pitch) > 0.01) { g.translate(0, -40); g.rotate(-this.pitch); g.translate(0, 40); }
     g.scale(1 + p.squash, 1 - p.squash);
+    if (this.view !== 'side') {
+      g.scale(1 + this.turning * 0.2, 1);
+      this.drawFrontal(g);
+      g.restore();
+      return;
+    }
+    g.scale(1 - this.turning * 0.35, 1);
     if (!wrapped && !this.boxed) this.tail(g);
     this.backLeg(g, 2, false);
     if (p.tuck < 0.5) this.frontLeg(g, 0, false);

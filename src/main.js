@@ -1,6 +1,7 @@
 // Starts the game and connects touches and buttons to the simulation.
 
 import { Cafe, TICKS_PER_SECOND, MAX_OBJECTS } from './sim/cafe.js';
+import { tailSignal, TAIL_MEANS } from './sim/tail.js';
 import { makeContent } from './sim/content.js';
 import { Display, ROOM_PICTURES } from './draw.js';
 import { VERSION } from './version.js';
@@ -92,7 +93,11 @@ async function start() {
         selected = null;
         return;
       }
-      if (hit.isCat) { fingers.set(e.pointerId, { cat: hit.thing.id, x: e.clientX, y: e.clientY }); return; }
+      if (hit.isCat) { // a tap is one pat, and moving the finger strokes the cat
+        const f = { cat: hit.thing.id, at: null, time: 0 };
+        fingers.set(e.pointerId, f);
+        return pat(f, e);
+      }
       if ([...fingers.values()].some((f) => f.id === hit.thing.id)) return;
       const at = display.toRoom(e.clientX, e.clientY);
       fingers.set(e.pointerId, {
@@ -103,10 +108,22 @@ async function start() {
     e.preventDefault();
   }
 
+  function pat(f, e) {
+    const at = display.toRoom(e.clientX, e.clientY);
+    const now = performance.now();
+    if (f.at && (now - f.time < 400 || Math.hypot(at.x - f.at.x, at.y - f.at.y) < 14)) return;
+    const where = display.spot(f.cat, at.x, at.y) ?? display.spot(f.cat, at.x, at.y, f.at ? 4 : 30) ?? (f.at ? null : 'back');
+    if (!where) return; // the finger has left the cat
+    f.at = at;
+    f.time = now;
+    cafe.apply({ type: 'pet', cat: f.cat, where });
+  }
+
   function pointerMove(e) {
     pointAt(e);
     const f = fingers.get(e.pointerId);
-    if (!f || f.cat) return;
+    if (!f) return;
+    if (f.cat) return pat(f, e);
     if (!f.moving && Math.hypot(e.clientX - f.x, e.clientY - f.y) < 9) return;
     const at = display.toRoom(e.clientX, e.clientY);
     if (f.kind && !f.id) {
@@ -128,7 +145,7 @@ async function start() {
     wakeSound();
     if (f.moving) cafe.apply({ type: 'drop', id: f.id, ...f.at });
     else if (e.type === 'pointercancel') return;
-    else if (f.cat) cafe.apply({ type: 'pet', cat: f.cat });
+    else if (f.cat) return;
     else if (f.id) {
       // The first tap only chooses an object, so it can be removed without setting it off.
       const o = cafe.object(f.id);
@@ -245,6 +262,8 @@ async function start() {
         `${content.cats.get(c.id).name}: ${c.act.type} ${label(c.act.target)}`,
         ...Object.entries(c.needs).map(([k, v]) => `${k.padEnd(8)} ${bar(v)}`),
         ...Object.entries(c.memory.friends).map(([id, v]) => `likes ${label(id)}: ${v.toFixed(2)}`),
+        `tail: ${tailSignal(cafe, c)} (${TAIL_MEANS[tailSignal(cafe, c)]})`,
+        `petting: likes ${content.cats.get(c.id).petting?.likes.join(', ') || '-'}\n  dislikes ${content.cats.get(c.id).petting?.dislikes.join(', ') || '-'}`,
         scares.length ? `scared by: ${scares.join(', ')}` : '',
         'last choice:',
         ...c.options.map((o) => `${o.chosen ? '▶' : ' '} ${o.score.toFixed(2)} ${o.type} ${label(o.target)}\n       ${o.why}`),
